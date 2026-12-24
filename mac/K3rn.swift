@@ -197,8 +197,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     // Un video o una videollamada le piden al sistema que no apague la pantalla: en ese caso el protector no aparece.
     func hayVideo() -> Bool { var e: Unmanaged<CFDictionary>?; guard IOPMCopyAssertionsStatus(&e) == kIOReturnSuccess, let d = e?.takeRetainedValue() as? [String: Int] else { return false }; return (d["PreventUserIdleDisplaySleep"] ?? 0) > 0 || (d["NoDisplaySleepAssertion"] ?? 0) > 0 }
     func entrarProtector() {
-        enProtector = true; fondos.forEach { $0.protector(true); $0.pausa(false) }; NSCursor.setHiddenUntilMouseMoves(true); let t0 = Date()
-        vigia = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in let q = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!); if q < Date().timeIntervalSince(t0) - 0.3 { self.salirProtector(); self.revisar() } }
+        enProtector = true; fondos.forEach { $0.protector(true); $0.pausa(false) }; NSCursor.setHiddenUntilMouseMoves(true); let t0 = Date(), p0 = NSEvent.mouseLocation
+        vigia = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in let q = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!); let p = NSEvent.mouseLocation, d = hypot(p.x - p0.x, p.y - p0.y)
+            // El contador del sistema avisa de teclas y clics; la posicion se mira aparte para que un temblor del mouse no lo cierre.
+            if d > 10 || (d == 0 && q < Date().timeIntervalSince(t0) - 0.3) { self.salirProtector(); self.revisar() } }
     }
     func salirProtector() { vigia?.invalidate(); vigia = nil; if enProtector { enProtector = false; fondos.forEach { $0.protector(false) } } }
 }
@@ -208,7 +210,8 @@ enum Prueba {
     static var r: [String] = []
     static func js(_ v: Vista, _ s: String) async -> String { await withCheckedContinuation { c in DispatchQueue.main.async { v.web.callAsyncJavaScript(s, arguments: [:], in: nil, in: .page) { x in switch x { case .success(let o): c.resume(returning: "\(o)"); case .failure(let e): c.resume(returning: "ERROR \(e)") } } } } }
     static func foto(_ v: Vista, _ n: String) async { await withCheckedContinuation { c in DispatchQueue.main.async { v.web.takeSnapshot(with: nil) { i, _ in if let t = i?.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? p.write(to: carpeta.appendingPathComponent(n + ".png")) }; c.resume() } } } }
-    static func pantalla(_ n: String) { let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", carpeta.appendingPathComponent(n + ".png").path]; try? p.run(); p.waitUntilExit() }
+    // La captura y el mouse los hace la terminal que lanzo la prueba: a la app macOS le ocultaria las demas ventanas.
+    static func pedir(_ n: String) async { let u = carpeta.appendingPathComponent(n + ".pide"); try? Data().write(to: u); for _ in 0..<40 { await espera(0.25); if !FileManager.default.fileExists(atPath: u.path) { return } }; ve("pedir " + n, false) }
     static func ve(_ n: String, _ ok: Bool, _ d: String = "") { r.append("\(ok ? "OK   " : "FALLA") \(n) \(d)") }
     static func espera(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
     static func cuadros(_ f: Vista) async -> Int { Int(await js(f, "return window.K3RN_MOTOR ? K3RN_MOTOR.cuadros : -1")) ?? -2 }
@@ -216,16 +219,16 @@ enum Prueba {
         await espera(8); let f = a.fondos[0].vista; ve("webgl2", await js(f, "return !!window.K3RN_MOTOR") == "1", await js(f, "const g=document.createElement('canvas').getContext('webgl2'); return g ? g.getParameter(g.VERSION) : 'sin webgl2'"))
         ve("tamano", true, await js(f, "return [innerWidth,innerHeight,devicePixelRatio,document.querySelector('canvas').width].join(' ')")); let u = a.vista!
         ve("miniaturas", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "40", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length"))
-        ve("pantallas", await js(u, "return document.querySelector('#pantallas').innerText.length") != "0", await js(u, "return document.querySelector('#pantallas').innerText.replace(/\\n/g,' ')")); await foto(u, "app"); pantalla("con-ventana")
+        ve("pantallas", await js(u, "return document.querySelector('#pantallas').innerText.length") != "0", await js(u, "return document.querySelector('#pantallas').innerText.replace(/\\n/g,' ')")); await foto(u, "app"); await pedir("con-ventana")
         _ = await js(u, "document.querySelector('.carta[data-id=memento]>button').click(); return 1"); await espera(1); ve("elegir", "\(Config.fondo(a.fondos[0].pantalla))".contains("memento"))
         _ = await js(u, "document.getElementById('guardar').click(); return 1"); await espera(0.5); ve("guardar en Mios", (Config.d["mios"] as? [Any])?.count == 1)
         let cod = await js(u, "return K3RN.codificar({...K3RN_FONDOS[5],nombre:'Desde la web'})"); NSWorkspace.shared.open(URL(string: "k3rn://fondo/" + cod)!); await espera(3); ve("enlace k3rn://", await js(u, "return document.getElementById('llega').hidden") == "0", await js(u, "return document.getElementById('llega-t').textContent")); _ = await js(u, "document.getElementById('llega-no').click(); return 1")
         let arch = carpeta.appendingPathComponent("prueba ñ.k3rn"); try? Data("{\"k3rn\":1,\"fondos\":[{\"nombre\":\"Archivo\",\"escena\":\"dona\"}]}".utf8).write(to: arch); NSWorkspace.shared.open(arch); await espera(3); ve("archivo .k3rn", await js(u, "return document.getElementById('llega').hidden") == "0", await js(u, "return document.getElementById('llega-t').textContent")); _ = await js(u, "document.getElementById('llega-no').click(); return 1")
         _ = await js(u, "document.getElementById('exportar').click(); return 1"); await espera(2); let des = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]; ve("exportar", ((try? FileManager.default.contentsOfDirectory(atPath: des.path)) ?? []).contains { $0.hasSuffix(".k3rn") })
         _ = await js(u, "document.getElementById('v-ajustes').click(); return 1"); await espera(0.6); await foto(u, "ajustes"); a.ventana?.performClose(nil); await espera(1.5); ve("cerrar libera la ventana", a.vista == nil)
-        a.revisar(); await espera(1); var c0 = await cuadros(f); await espera(5); var c1 = await cuadros(f); ve("anima", c1 - c0 > 40, "\(Double(c1 - c0) / 5) fps, visible \(a.fondos[0].ventana.occlusionState.contains(.visible))"); await foto(f, "fondo"); pantalla("escritorio")
+        a.revisar(); await espera(1); var c0 = await cuadros(f); await espera(5); var c1 = await cuadros(f); ve("anima", c1 - c0 > 40, "\(Double(c1 - c0) / 5) fps, visible \(a.fondos[0].ventana.occlusionState.contains(.visible))"); await foto(f, "fondo"); await pedir("escritorio")
         a.manual = true; a.revisar(); await espera(1); c0 = await cuadros(f); await espera(2); c1 = await cuadros(f); ve("pausa", c1 == c0, "\(c1 - c0) cuadros"); a.manual = false; a.revisar(); await espera(1); c0 = await cuadros(f); await espera(2); c1 = await cuadros(f); ve("retoma", c1 > c0, "\(c1 - c0) cuadros")
-        a.entrarProtector(); await espera(2); pantalla("protector"); ve("protector", a.enProtector && a.fondos[0].ventana.level == .screenSaver); CGWarpMouseCursorPosition(CGPoint(x: 200, y: 200)); CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: 320, y: 300), mouseButton: .left)?.post(tap: .cghidEventTap); await espera(1); ve("protector cierra con el mouse", !a.enProtector)
+        a.entrarProtector(); await espera(2); await pedir("protector"); ve("protector", a.enProtector && a.fondos[0].ventana.level == .screenSaver); await pedir("raton"); await espera(1); ve("protector cierra con el mouse", !a.enProtector)
         a.abrir(); await espera(3); ve("reabre la ventana", a.lista); try? (r.joined(separator: "\n") + "\n").write(to: carpeta.appendingPathComponent("resultado.txt"), atomically: true, encoding: .utf8); NSApp.terminate(nil) } }
 }
 

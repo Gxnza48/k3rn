@@ -56,3 +56,4 @@ footer{background:#000;padding:30px var(--m) 40px;display:flex;flex-wrap:wrap;ga
 #indice .fijo{background:linear-gradient(90deg,rgba(0,0,0,.7),rgba(0,0,0,.15))}#lista li{--alto:clamp(40px,6.6vh,60px)}#indice{--alto:clamp(40px,6.6vh,60px)}.mesa{gap:14px 20px}.mesa input[type=range]{width:150px}#muro a:nth-child(10n+1),#muro a:nth-child(10n+8){grid-row:auto;aspect-ratio:16/10}.bajar .boton{width:100%}}
 
 @media(min-width:1100px){.mesa{flex-wrap:nowrap}.mesa .boton{white-space:nowrap;flex:none}.mesa input[type=text]{width:min(300px,20vw)}.mesa input[type=range]{width:min(200px,12vw)}}
+.bajar #otro{padding:0 24px;font-size:17px;margin-left:8px}

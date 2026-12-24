@@ -15,8 +15,10 @@ TINTAS.forEach(([n, c], i) => { const b = document.createElement('button'); b.ty
 if (movil) { $('#t-texto').value = mio.texto = 'hola'; } // en vertical, nueve letras quedan ilegibles
 $('#t-texto').oninput = e => { mio.texto = e.target.value.trim() ? e.target.value : 'K3rn'; mioVer++; }; $('#t-giro').oninput = e => { mio.giro = +e.target.value; mioVer++; }; $('#t-dens').oninput = e => { dens = +e.target.value; mio.densidad = dens; mioVer++; };
 $('#t-abrir').onclick = e => { e.currentTarget.href = enlace({ ...mio, escala: 1 }); };
-if (!/Windows/.test(navigator.userAgent)) { // En un celular o una Mac el .exe no sirve de nada: se ofrece el Estudio, que si funciona ahi.
-  const a = $('a[data-bajar][download]'); a.removeAttribute('download'); a.href = '/estudio'; a.textContent = 'Abrir el Estudio'; $('#datos-app').textContent = 'La app es para Windows 10 y 11. Desde aquí puedes crear tu fondo, copiar el enlace y abrirlo después en tu PC.'; }
+{ // Cada sistema recibe su instalador. El iPad dice ser una Mac, pero tiene pantalla tactil; en un celular se ofrece el Estudio.
+  const ua = navigator.userAgent, mac = /Macintosh/.test(ua) && navigator.maxTouchPoints < 2, win = /Windows/.test(ua), a = $('a[data-bajar][download]'), otro = $('#otro');
+  if (mac) { a.href = '/descargas/K3rn.dmg'; a.textContent = 'Descargar para Mac'; otro.href = '/descargas/K3rn-Setup.exe'; otro.textContent = 'Descargar para Windows'; $('.hero-pie [data-bajar]').textContent = 'Descargar para Mac'; $('#datos-app').textContent = $('#datos-mac').textContent; }
+  else if (!win) { a.removeAttribute('download'); a.href = '/estudio'; a.textContent = 'Abrir el Estudio'; $('.hero-pie [data-bajar]').textContent = 'Descargar'; otro.remove(); $('#datos-app').textContent = 'La app es para Windows y Mac. Desde aquí puedes crear tu fondo, copiar el enlace y abrirlo después en tu computadora.'; } }
 
 // --- Motor de fondo
 let m = null, dens = 13, clave = ''; const DB = movil ? 15 : 13;
@@ -53,10 +55,10 @@ function cuadro() {
 }
 
 // --- Dos pantallas, un juego y el protector
-let m1, m2, paso = -1, gpu = 23; function escenario() { const g = geo.escenario, cerca = ys + vh * 1.4 > g.t && ys < g.t + g.h; if (!cerca) { m1 && (m1.parar(), m2.parar()); return; }
+let m1, m2, paso = -1, gpu = 7; function escenario() { const g = geo.escenario, cerca = ys + vh * 1.4 > g.t && ys < g.t + g.h; if (!cerca) { m1 && (m1.parar(), m2.parar()); return; }
   if (!m1) { try { const o = { dpr: 1.25, celdaMin: movil ? 5 : 7, fps: 40 }; m1 = new K3RN.Motor($('#m1'), por('etiqueta'), { ...o, tg: 0 }); m2 = new K3RN.Motor($('#m2'), por('tormenta'), { ...o, t: 27.9, tg: 0 }); } catch { return; } }
   const p = P('escenario'), n = p < .34 ? 0 : p < .68 ? 1 : 2, jugando = n === 1; if (n !== paso) { paso = n; $$('.pasos>div').forEach((d, i) => d.classList.toggle('va', i === n)); $('#juego').classList.toggle('va', jugando); $('#clave').classList.toggle('va', n === 2); m1.poner(por(n === 2 ? 'galaxia' : 'etiqueta'), quieto ? 0 : .7); }
-  (jugando || quieto || document.hidden) ? (m1.parar(), m2.parar()) : (m1.andar(), m2.andar()); const meta = jugando ? 0 : 23; gpu += (meta - gpu) * .09; if (Math.abs(meta - gpu) < .4) gpu = meta; const s = Math.round(gpu) + ' %'; if ($('#gpu').textContent !== s) $('#gpu').textContent = s; }
+  (jugando || quieto || document.hidden) ? (m1.parar(), m2.parar()) : (m1.andar(), m2.andar()); const meta = jugando ? 0 : 7; gpu += (meta - gpu) * .09; if (Math.abs(meta - gpu) < .4) gpu = meta; const s = Math.round(gpu) + ' %'; if ($('#gpu').textContent !== s) $('#gpu').textContent = s; }
 requestAnimationFrame(cuadro);
 
 // --- Galeria: un unico motor que salta a la tarjeta que se esta mirando
