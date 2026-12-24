@@ -1,0 +1,6 @@
+// Pasa el motor web a un JSON que lee la app nativa: los shaders y los fondos se escriben una sola vez, en web/motor.
+import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const r = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'motor'), w = {}; vm.createContext(w); w.window = w;
+for (const f of ['escenas', 'k3rn', 'fondos']) vm.runInContext(fs.readFileSync(path.join(r, f + '.js'), 'utf8'), w);
+const K = w.K3RN, escenas = {}; for (const id in K.ESCENAS) escenas[id] = K.fuente(id);
+fs.writeFileSync(process.argv[2], JSON.stringify({ base: K.BASE, rango: K.RANGO, capas: K.CAPAS, letras: K.LETRAS, pases: K.PASES, escenas, fondos: w.K3RN_FONDOS.map(f => ({ ...K.normalizar(f), id: f.id })) }));

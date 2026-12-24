@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -39,7 +39,7 @@ static class Win {
 class Pantalla { public string Id, Nombre; public Screen S; }
 
 class Fondo : NativeWindow {
-  public Pantalla P; public CoreWebView2Controller Ctrl; bool? tapado; bool dormido, cargado; int intentos; System.Windows.Forms.Timer reintento;
+  public Pantalla P; public Lienzo L; public CoreWebView2Controller Ctrl; bool? tapado; bool dormido, cargado; int intentos; System.Windows.Forms.Timer reintento;
   public Fondo(Pantalla p, IntPtr padre, IntPtr iconos) {
     P = p; Rectangle b = p.S.Bounds; Win.RECT r = new Win.RECT { L = b.Left, T = b.Top, R = b.Right, B = b.Bottom }; Win.MapWindowPoints(IntPtr.Zero, padre, ref r, 2);
     // Capa opaca (WS_EX_LAYERED): desde Windows 11 24H2 Progman no tiene superficie propia y una hija comun no se dibuja.
@@ -49,6 +49,7 @@ class Fondo : NativeWindow {
   public Fondo(Pantalla p) { // protector de pantalla: ventana suelta, por encima de todo
     P = p; Rectangle b = p.S.Bounds; CreateHandle(new CreateParams { Caption = "K3rn protector", X = b.X, Y = b.Y, Width = b.Width, Height = b.Height, Style = unchecked((int)0x92000000), ExStyle = 0x8 });
   }
+  protected override void WndProc(ref Message m) { if (L != null && m.Msg == 0x14) { m.Result = (IntPtr)1; return; } base.WndProc(ref m); } // sin borrar a negro entre cuadros
   public async Task Abrir(CoreWebView2Environment env) {
     try {
       Ctrl = await env.CreateCoreWebView2ControllerAsync(Handle); Ctrl.DefaultBackgroundColor = Color.Black;
@@ -61,15 +62,16 @@ class Fondo : NativeWindow {
       reintento = new System.Windows.Forms.Timer { Interval = 2000 }; reintento.Tick += async delegate { reintento.Dispose(); await Abrir(await Nucleo.Entorno(true)); }; reintento.Start();
     }
   }
-  public void Mandar() { if (cargado && Ctrl != null) Ctrl.CoreWebView2.PostWebMessageAsJson(K3rn.Json.Serialize(new Dic { { "t", "fondo" }, { "fondo", Config.FondoDe(P) }, { "fps", Config.Num("fps", 60) } })); }
+  public void Mandar() { if (L != null) { L.Poner(Config.FondoDe(P)); return; } if (cargado && Ctrl != null) Ctrl.CoreWebView2.PostWebMessageAsJson(K3rn.Json.Serialize(new Dic { { "t", "fondo" }, { "fondo", Config.FondoDe(P) }, { "fps", Config.Num("fps", 30) } })); }
   // Con un juego encima se suspende el navegador entero. Solo en la pantalla tapada: en la otra se congela
   // el ultimo cuadro, porque suspender la dejaria en negro.
   public async void Dormir(bool v) {
+    if (L != null) return; // el motor nativo en pausa ya no gasta nada
     if (Ctrl == null || !cargado || dormido == v) return; dormido = v;
     try { if (v) { Ctrl.IsVisible = false; Ctrl.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low; await Ctrl.CoreWebView2.TrySuspendAsync(); }
       if (!dormido) { Ctrl.CoreWebView2.Resume(); Ctrl.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal; Ctrl.IsVisible = true; tapado = null; Mandar(); } } catch (Exception e) { K3rn.Log(e.Message); }
   }
-  public void Pausa(bool v) { if (Ctrl == null || !cargado || dormido || tapado == v) return; tapado = v; try { Ctrl.CoreWebView2.PostWebMessageAsJson(v ? "{\"t\":\"pausa\"}" : "{\"t\":\"sigue\"}"); } catch (Exception e) { K3rn.Log(e.Message); } }
+  public void Pausa(bool v) { if (L != null) { if (L.Quieto != v) { L.Quieto = v; K3rn.Pinta.Despertar(); } return; } if (Ctrl == null || !cargado || dormido || tapado == v) return; tapado = v; try { Ctrl.CoreWebView2.PostWebMessageAsJson(v ? "{\"t\":\"pausa\"}" : "{\"t\":\"sigue\"}"); } catch (Exception e) { K3rn.Log(e.Message); } }
   public void Cerrar() { if (reintento != null) reintento.Dispose(); if (Ctrl != null) try { Ctrl.Close(); } catch { } DestroyHandle(); }
 }
 
@@ -130,14 +132,16 @@ class Ventana : Form {
 static class K3rn {
   public const string WEB = "https://k3rn.vercel.app"; const string RUN = @"Software\Microsoft\Windows\CurrentVersion\Run", ESCR = @"Control Panel\Desktop";
   public static readonly string Dir = AppDomain.CurrentDomain.BaseDirectory; public static string Perfil; public static bool Saliendo; public static Icon Icono; public static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 64000000 };
-  static readonly List<Fondo> fondos = new List<Fondo>(); static List<Pantalla> pantallas; static Ventana ventana; static NotifyIcon bandeja; static ToolStripMenuItem mPausa; static Mutex mutex; static bool manual, bloqueada, armando; static string firma; static SynchronizationContext hilo;
+  public static Pintor Pinta; static readonly List<Fondo> fondos = new List<Fondo>(); static List<Pantalla> pantallas; static Ventana ventana; static NotifyIcon bandeja; static ToolStripMenuItem mPausa; static Mutex mutex; static bool manual, bloqueada, armando; static string firma; static SynchronizationContext hilo;
   public static void Log(string s) { try { string r = Path.Combine(Perfil, "k3rn.log"); if (File.Exists(r) && new FileInfo(r).Length > 300000) File.Delete(r); File.AppendAllText(r, DateTime.Now + " " + s + "\r\n"); } catch { } }
 
   [STAThread] static void Main(string[] args) {
     // WebView2 exige volver siempre al hilo de la interfaz, tambien en modo protector, que no crea controles antes del primer await.
     hilo = new WindowsFormsSynchronizationContext(); SynchronizationContext.SetSynchronizationContext(hilo); WindowsFormsSynchronizationContext.AutoInstall = false; Application.EnableVisualStyles();
     string a = args.Length > 0 ? args[0] : "", modo = a.ToLowerInvariant(), local = Environment.GetEnvironmentVariable("K3RN_PERFIL") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "K3rn");
-    Perfil = local; Directory.CreateDirectory(Perfil); Nucleo.Datos = Path.Combine(Perfil, "web"); Config.Leer(); try { Icono = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { Icono = SystemIcons.Application; }
+    Perfil = local; Directory.CreateDirectory(Perfil); Nucleo.Datos = Path.Combine(Perfil, "web"); Config.Leer();
+    if (modo == "--medir") { LeerMotor(); Pintor.Medir(args[1], args.Length > 3 ? int.Parse(args[2]) : 2880, args.Length > 3 ? int.Parse(args[3]) : 1800); return; }
+    try { Icono = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { Icono = SystemIcons.Application; }
     if (Application.ExecutablePath.EndsWith(".scr", StringComparison.OrdinalIgnoreCase)) { if (modo.StartsWith("/s")) { Protector(args.Length > 1 && args[1] == "/prueba"); return; } if (modo.StartsWith("/p")) return; Process.Start(Path.Combine(Dir, "K3rn.exe")); return; }
     if (modo == "--cerrar") { Avisar("salir"); return; } if (modo == "--desinstalar") { Avisar("salir"); Desinstalar(); return; }
     bool mio; mutex = new Mutex(false, "K3rn_unico"); try { mio = mutex.WaitOne(modo == "--reinicio" ? 8000 : 0); } catch (AbandonedMutexException) { mio = true; }
@@ -148,10 +152,16 @@ static class K3rn {
     System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = 1000 }; t.Tick += delegate { Revisar(); }; t.Start(); pantallas = Pantallas.Lista(); Armar();
     if (modo != "--inicio" && !(modo == "--reinicio" && args.Length < 2)) Abrir(modo == "--reinicio" ? "" : a); Application.Run(); Cerrar();
   }
-  static void Cerrar() { bandeja.Dispose(); foreach (Fondo f in fondos) f.Cerrar(); }
+  static void Cerrar() { bandeja.Dispose(); if (Pinta != null) Pinta.Cerrar(); foreach (Fondo f in fondos) f.Cerrar(); }
   public static void Salir() { Saliendo = true; if (ventana != null) ventana.Close(); Application.Exit(); }
   public static void Reiniciar() { if (Saliendo) return; Saliendo = true; bandeja.Visible = false; try { mutex.ReleaseMutex(); } catch { } Process.Start(Application.ExecutablePath, "--reinicio" + (ventana != null ? " ventana" : "")); Environment.Exit(0); }
 
+  static void LeerMotor() { Cfg.Datos = Json.Deserialize<Dic>(File.ReadAllText(Path.Combine(Dir, "ui", "motor", "datos.json"))); }
+  // Arranca el motor nativo en todas las ventanas. Si la placa no puede, se anota y la app se reabre con WebView2.
+  static bool Nativo() { if (Config.Si("web", false) || Environment.GetEnvironmentVariable("K3RN_WEB") == "1") return false; try { LeerMotor(); } catch (Exception e) { Log("motor: " + e.Message); return false; }
+    Pinta = new Pintor { Fps = Fps }; Pinta.Fallo = e => hilo.Post(delegate { if (Saliendo) return; Log("motor nativo: " + e.Message); if (!e.Message.StartsWith("la placa")) { Config.Sub("ajustes")["web"] = true; Config.Guardar(); } if (enProtector) Application.Exit(); else Reiniciar(); }, null);
+    foreach (Fondo f in fondos) f.L = Pinta.Agregar(f.Handle, f.P.S.Bounds.Width, f.P.S.Bounds.Height); foreach (Fondo f in fondos) f.Mandar(); Pinta.Andar(); return true; }
+  static bool enProtector; static int Fps { get { return Math.Min(240, Math.Max(10, Config.Num("fps", 30))); } }
   static void Bandeja() {
     ContextMenuStrip m = new ContextMenuStrip(); m.Items.Add("Abrir K3rn", null, delegate { Abrir(""); }); mPausa = new ToolStripMenuItem("Pausar fondos") { CheckOnClick = true }; mPausa.Click += delegate { manual = mPausa.Checked; Revisar(); }; m.Items.Add(mPausa); m.Items.Add(new ToolStripSeparator()); m.Items.Add("Salir", null, delegate { Salir(); });
     bandeja = new NotifyIcon { Icon = Icono, Text = "K3rn", Visible = true, ContextMenuStrip = m }; bandeja.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Abrir(""); };
@@ -169,7 +179,7 @@ static class K3rn {
   public static void CerroVentana() { ventana = null; }
 
   static Dic Estado() { List<object> l = new List<object>(); foreach (Pantalla p in pantallas) l.Add(new Dic { { "id", p.Id }, { "nombre", p.Nombre }, { "x", p.S.Bounds.X }, { "y", p.S.Bounds.Y }, { "ancho", p.S.Bounds.Width }, { "alto", p.S.Bounds.Height }, { "principal", p.S.Primary }, { "fondo", Config.FondoDe(p) } });
-    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "fps", Config.Num("fps", 60) },
+    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "fps", Config.Num("fps", 30) },
       { "protector", string.Equals(e.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase) }, { "minutos", Math.Max(1, Entero(e.GetValue("ScreenSaveTimeOut"), 300) / 60) }, { "clave", (e.GetValue("ScreenSaverIsSecure") as string) == "1" } } } }; }
   static int Entero(object o, int d) { int n; return int.TryParse(o as string, out n) ? n : d; }
   static string Scr { get { return Path.Combine(Dir, "K3rn.scr"); } }
@@ -190,7 +200,7 @@ static class K3rn {
       case "minutos": Win.SystemParametersInfo(0x0F, Math.Min(120, Math.Max(1, Convert.ToInt32(x.Value))) * 60, IntPtr.Zero, 3); break;
       case "clave": Win.SystemParametersInfo(0x77, (bool)x.Value ? 1 : 0, IntPtr.Zero, 3); break;
       case "juego": case "bateria": case "fps": Config.Sub("ajustes")[x.Key] = x.Value; break; }
-    Config.Guardar(); foreach (Fondo f in fondos) f.Mandar(); Revisar(); }
+    Config.Guardar(); if (Pinta != null) Pinta.Fps = Fps; foreach (Fondo f in fondos) f.Mandar(); Revisar(); }
   // Antes de tocar el protector se guarda el que habia, para devolverlo igual al desactivarlo o desinstalar.
   static void PonerProtector(bool si) { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(ESCR)) { bool mio = string.Equals(k.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase); if (si == mio) return;
       if (si) { Dic p = new Dic(); foreach (string n in new[] { "SCRNSAVE.EXE", "ScreenSaveActive", "ScreenSaverIsSecure", "ScreenSaveTimeOut" }) p[n] = k.GetValue(n) as string; Config.D["protectorPrevio"] = p; k.SetValue("SCRNSAVE.EXE", Scr); Win.SystemParametersInfo(0x11, 1, IntPtr.Zero, 3); }
@@ -205,7 +215,7 @@ static class K3rn {
     armando = true; try { IntPtr prog, x; while ((prog = Win.FindWindow("Progman", null)) == IntPtr.Zero) await Task.Delay(500); // al iniciar sesion puede arrancar antes que el escritorio
       Win.SendMessageTimeout(prog, 0x052C, (IntPtr)0xD, (IntPtr)1, 0, 1000, out x); await Task.Delay(400); IntPtr padre = prog, iconos = Win.FindWindowEx(prog, IntPtr.Zero, "SHELLDLL_DefView", null), papel = Win.FindWindowEx(prog, IntPtr.Zero, "WorkerW", null);
       if (iconos == IntPtr.Zero || papel == IntPtr.Zero) { IntPtr h0 = IntPtr.Zero; Win.EnumWindows((h, l) => { if (Win.FindWindowEx(h, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero) h0 = Win.FindWindowEx(IntPtr.Zero, h, "WorkerW", null); return true; }, IntPtr.Zero); if (h0 != IntPtr.Zero) { padre = h0; iconos = IntPtr.Zero; } } // Windows anterior a 24H2
-      firma = Firma(); CoreWebView2Environment env = await Nucleo.Entorno(false); foreach (Pantalla p in pantallas) fondos.Add(new Fondo(p, padre, iconos)); if (padre == prog && papel != IntPtr.Zero) Win.SetWindowPos(papel, (IntPtr)1, 0, 0, 0, 0, 0x13); foreach (Fondo f in fondos.ToArray()) await f.Abrir(env);
+      firma = Firma(); foreach (Pantalla p in pantallas) fondos.Add(new Fondo(p, padre, iconos)); if (padre == prog && papel != IntPtr.Zero) Win.SetWindowPos(papel, (IntPtr)1, 0, 0, 0, 0, 0x13); if (!Nativo()) { CoreWebView2Environment env = await Nucleo.Entorno(false); foreach (Fondo f in fondos.ToArray()) await f.Abrir(env); }
     } catch (Exception e) { Log("armar: " + e); } armando = false; }
 
   static void Revisar() {
@@ -214,16 +224,18 @@ static class K3rn {
       int oculto; if (Win.DwmGetWindowAttribute(h, 14, out oculto, 4) == 0 && oculto != 0) return true; StringBuilder c = new StringBuilder(64); Win.GetClassName(h, c, 64); string n = c.ToString(); if (n == "Progman" || n == "WorkerW") return true;
       Win.RECT r; if (Win.DwmGetWindowAttribute(h, 9, out r, 16) == 0) { Rectangle q = Rectangle.FromLTRB(r.L, r.T, r.R, r.B); tapan.Add(q); if ((Win.GetWindowLong(h, -16) & 0xC00000) != 0xC00000) sinMarco.Add(q); } return true; }, IntPtr.Zero);
     // Juego = ventana sin barra de titulo que cubre una pantalla entera. Solo se miran ventanas, nunca procesos, para no molestar a los anticheat.
-    bool juego = false; foreach (Screen p in Screen.AllScreens) foreach (Rectangle r in sinMarco) if (r.Contains(p.Bounds)) juego = true; int ps; bool prot = Win.SystemParametersInfo(0x72, 0, out ps, 0) && ps != 0;
+    bool juego = false; foreach (Screen p in Screen.AllScreens) foreach (Rectangle r in sinMarco) if (r.Contains(p.Bounds)) juego = true;
+    // SHQueryUserNotificationState no sirve: devuelve "D3D a pantalla completa" con el escritorio vacio (24/12/2026).
+    int ps; bool prot = Win.SystemParametersInfo(0x72, 0, out ps, 0) && ps != 0;
     // Nunca se rearma en medio de una partida: los juegos con resolucion estirada la cambian al entrar y la devuelven al salir.
     if (!juego && !bloqueada && !prot) { if (firma != Firma()) { Reiniciar(); return; } foreach (Fondo f in fondos) if (!Win.IsWindow(f.Handle)) { Reiniciar(); return; } }
     bool todo = manual || bloqueada || prot || (juego && Config.Si("juego", true)) || (Config.Si("bateria", false) && SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline);
     foreach (Fondo f in fondos) { Rectangle z = f.P.S.WorkingArea; z.Inflate(-2, -2); bool t = false; foreach (Rectangle r in tapan) if (r.Contains(z)) t = true; f.Dormir(juego && t); f.Pausa(t || todo); } }
 
-  static async void MostrarProtector() { try { Cursor.Hide(); foreach (Pantalla p in Pantallas.Lista()) fondos.Add(new Fondo(p));
+  static async void MostrarProtector() { try { enProtector = true; Cursor.Hide(); foreach (Pantalla p in Pantallas.Lista()) fondos.Add(new Fondo(p)); if (Nativo()) return;
       // Carpeta de datos aparte: con contrasena, Windows lo corre en otro escritorio y no puede compartir el navegador del fondo.
       Nucleo.Datos = Path.Combine(Perfil, "web-protector"); CoreWebView2Environment env = await Nucleo.Entorno(true); foreach (Fondo f in fondos.ToArray()) await f.Abrir(env); } catch (Exception e) { if (!Saliendo) Log("protector: " + e); } }
   static void Protector(bool prueba) { int hasta = Environment.TickCount + 9000; Point raton = Cursor.Position; Win.ULTIMA u = new Win.ULTIMA(); u.cb = Marshal.SizeOf(u); Win.GetLastInputInfo(ref u); uint tick = u.tick; System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = 60 };
     t.Tick += delegate { if (prueba) { if (Environment.TickCount - hasta < 0) return; } else { Win.GetLastInputInfo(ref u); if (u.tick == tick) return; tick = u.tick; Point p = Cursor.Position; int d = Math.Abs(p.X - raton.X) + Math.Abs(p.Y - raton.Y); if (d > 0 && d < 12) return; } // un temblor del mouse no lo cierra
-      t.Stop(); Saliendo = true; Application.Exit(); }; t.Start(); MostrarProtector(); Application.Run(); foreach (Fondo f in fondos) f.Cerrar(); }
+      t.Stop(); Saliendo = true; Application.Exit(); }; t.Start(); MostrarProtector(); Application.Run(); if (Pinta != null) Pinta.Cerrar(); foreach (Fondo f in fondos) f.Cerrar(); }
 }

@@ -1,0 +1,21 @@
+# A mano y no en cada push: los minutos de Mac descuentan diez veces mas del plan gratuito.
+name: Mac
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash mac/compilar.sh
+      - name: Instalar desde el .dmg y probar
+        run: |
+          mkdir -p prueba; hdiutil attach -quiet -nobrowse build/mac/K3rn.dmg; cp -R /Volumes/K3rn/K3rn.app /Applications/; hdiutil detach -quiet /Volumes/K3rn
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/K3rn.app
+          open --env K3RN_PRUEBA="$PWD/prueba" /Applications/K3rn.app
+          for i in $(seq 1 45); do sleep 2; [ -f prueba/resultado.txt ] && break; done
+          cat prueba/k3rn.log || true; cat prueba/resultado.txt; ! grep -q FALLA prueba/resultado.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: mac, path: "build/mac/K3rn.dmg\nprueba" }

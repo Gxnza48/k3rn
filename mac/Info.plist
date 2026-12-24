@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>K3rn</string><key>CFBundleDisplayName</key><string>K3rn</string><key>CFBundleExecutable</key><string>K3rn</string>
+<key>CFBundleIdentifier</key><string>app.k3rn.fondos</string><key>CFBundleIconFile</key><string>K3rn</string><key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.1.0</string><key>CFBundleVersion</key><string>110</string><key>CFBundleDevelopmentRegion</key><string>es</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string><key>LSUIElement</key><true/><key>NSHighResolutionCapable</key><true/><key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.k3rn.fondos</string><key>CFBundleURLSchemes</key><array><string>k3rn</string></array></dict></array>
+<key>UTExportedTypeDeclarations</key><array><dict><key>UTTypeIdentifier</key><string>app.k3rn.fondo</string><key>UTTypeDescription</key><string>Fondo de K3rn</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>k3rn</string></array></dict></dict></array>
+<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Fondo de K3rn</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Owner</string><key>LSItemContentTypes</key><array><string>app.k3rn.fondo</string></array></dict></array>
+</dict></plist>

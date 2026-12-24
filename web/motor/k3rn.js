@@ -72,8 +72,11 @@ void main(){
 ` + (tipo === 'modelo' ? `
   float cub=0.,luz=0.; vec3 cb=vec3(0);
   if(abs(uv.x)<LIM.x&&abs(uv.y)<LIM.y){ preparar(); mat2 MX=rot(uMouse.x*.5),MY=rot(uIncl*.9-uMouse.y*.35);
+    // El primer rayo explora: si nunca se acerca al modelo, los otros tres no se tiran; si se acerca, arrancan desde ahi.
+    float cerca=max(.03,uCelda.y/uN/uEscala*3.)/PASO,ti=3.; bool lejos=true;
     for(int i=0;i<4;i++){ vec2 s=vec2(float(i&1),float(i>>1))*.5-.25; vec3 ro=vec3(0,0,-5.),rd=normalize(vec3(uv+s*uCelda/uN/uEscala,1.5)); ro.yz*=MY; rd.yz*=MY; ro.xz*=MX; rd.xz*=MX;
-      float t=3.,d=1.; for(int k=0;k<72;k++){ d=mapa(ro+rd*t); if(d<.003||t>7.2)break; t+=d*PASO; }
+      float t=ti,d=1.; for(int k=0;k<72;k++){ d=mapa(ro+rd*t); if(i==0&&lejos){ if(d<cerca)lejos=false; else ti=t; } if(d<.003||t>7.2)break; t+=d*PASO; }
+      if(lejos)break;
       if(d<.02&&t<7.2){ vec3 p=ro+rd*t,n=vec3(0); for(int k=0;k<4;k++){ vec3 e=.5773*(2.*vec3(float(((k+3)>>1)&1),float((k>>1)&1),float(k&1))-1.); n+=e*mapa(p+e*.004); } n=normalize(n);
         vec3 l=normalize(vec3(.45,.7,-.9)); float dif=max(dot(n,l),0.),esp=pow(max(dot(reflect(-l,n),-rd),0.),18.);
         float barr=uBarrido*exp(-pow((p.x+p.y*.6-mix(-3.5,3.5,fract(uT*.16)))*2.6,2.));
@@ -121,6 +124,8 @@ void main(){ vec2 px=uFoco+(gl_FragCoord.xy-uFoco)/uZoom,uv=px/uRes,q=(px-.5*uRe
   o.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+uT)*43758.5453)-.5)/255.*step(.004,max(o.r,max(o.g,o.b))); o.a=1.; }`;
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}';
 
+function fuente(id) { const e = ESC[id], pre = e.tipo === 'modelo' ? `const vec2 LIM=vec2(${e.lim.map(n => n.toFixed(3))}); const float PASO=${e.paso.toFixed(3)};\n` : 'void preparar(){}\n'; return COMUN + pre + e.glsl + CUERPO(e.tipo); }
+
 class Motor {
   // o: {fps, dpr, celdaMin (alto minimo de letra en px), densidad (fija la de todas), zoom (atlas grande), conservar}
   constructor(canvas, cfg, o = {}) {
@@ -141,9 +146,7 @@ class Motor {
     gl.linkProgram(p); return { p, sh, u: null }; }
   _u(P) { if (P.u) return P.u; const gl = this.gl; if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { const m = P.sh.map(h => gl.getShaderInfoLog(h)).join('') + gl.getProgramInfoLog(P.p); throw new Error('shader: ' + m); }
     P.u = {}; const n = gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(P.p, i), k = a.name.replace('[0]', ''); P.u[k] = gl.getUniformLocation(P.p, a.name); } return P.u; }
-  programa(id) { if (this.progs[id]) return this.progs[id]; const e = ESC[id];
-    const pre = e.tipo === 'modelo' ? `const vec2 LIM=vec2(${e.lim.map(n => n.toFixed(3))}); const float PASO=${e.paso.toFixed(3)};\n` : 'void preparar(){}\n';
-    return this.progs[id] = this._prog(COMUN + pre + e.glsl + CUERPO(e.tipo)); }
+  programa(id) { return this.progs[id] || (this.progs[id] = this._prog(fuente(id))); }
   // true cuando el shader ya compilo: evita el tiron de compilar en pleno scroll.
   listo(id) { const P = this.programa(id); return !!P.u || !this.par || this.gl.getProgramParameter(P.p, this.par.COMPLETION_STATUS_KHR); }
   medir(fuerza) {
@@ -198,5 +201,5 @@ class Motor {
 }
 // Imagen fija a la resolucion que se pida.
 function foto(cfg, ancho, alto, t = 27.9, tg = .35, tipo = 'image/png') { const c = document.createElement('canvas'), m = new Motor(c, cfg, { ancho, alto, t, tg, conservar: true }); m.dibujar(); return new Promise(r => c.toBlob(b => { m.destruir(); r(b); }, tipo, .9)); }
-g.K3RN = { ESCENAS: ESC, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto };
+g.K3RN = { ESCENAS: ESC, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, fuente, PASES: { VERT, HALO, FINAL, MEZCLA } };
 })(window);

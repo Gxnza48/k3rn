@@ -1,4 +1,5 @@
-(() => { 'use strict'; const $ = i => document.getElementById(i), K = K3RN, F = K3RN_FONDOS, manda = o => chrome.webview.postMessage(o);
+(() => { 'use strict'; if (/Mac/.test(navigator.platform)) { document.querySelectorAll('[data-mac]').forEach(e => { e.textContent = e.dataset.mac; }); document.querySelectorAll('.solo-win').forEach(e => { e.hidden = true; }); }
+  const $ = i => document.getElementById(i), K = K3RN, F = K3RN_FONDOS, manda = o => chrome.webview.postMessage(o);
 let est = null, sel = '*', cfg = K.normalizar(F[0]), idSel = '', mios = [], llega = null, m = null;
 try { m = new K.Motor($('vista'), cfg, { dpr: 1.5, celdaMin: 7, fps: 40, t: 27.9, tg: 0 }); m.andar(); } catch { avisar('Este equipo no tiene WebGL2.'); } document.addEventListener('visibilitychange', () => m && (document.hidden ? m.parar() : m.andar())); new ResizeObserver(() => m && m.medir()).observe($('vista'));
 let tA; function avisar(t) { $('aviso').textContent = t; clearTimeout(tA); tA = setTimeout(() => { $('aviso').textContent = ''; }, 3500); }

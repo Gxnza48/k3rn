@@ -4,16 +4,16 @@
 <aside><div class="vista"><canvas id="vista"></canvas></div><div class="acc"><input id="nombre" maxlength="40" aria-label="Nombre" spellcheck="false"><button class="chico" type="button" id="guardar">Guardar en Míos</button><button class="chico" type="button" id="exportar">Exportar</button></div><div class="panel" id="panel"></div></aside></main>
 <main id="ajustes" hidden><div class="hoja">
 <h2>Ajustes</h2>
-<label class="aj"><span><b>Abrir al iniciar Windows</b>Los fondos aparecen solos, sin abrir esta ventana.</span><input type="checkbox" data-k="inicio"></label>
+<label class="aj"><span><b data-mac="Abrir al iniciar sesión">Abrir al iniciar Windows</b>Los fondos aparecen solos, sin abrir esta ventana.</span><input type="checkbox" data-k="inicio"></label>
 <label class="aj"><span><b>Frenar todo cuando hay un juego</b>Con algo en pantalla completa, K3rn deja de dibujar en todas las pantallas.</span><input type="checkbox" data-k="juego"></label>
 <label class="aj"><span><b>Pausar con batería</b>Queda la imagen quieta hasta que vuelvas a enchufar.</span><input type="checkbox" data-k="bateria"></label>
-<label class="aj"><span><b>Cuadros por segundo</b>Menos cuadros, menos consumo.</span><select data-k="fps"><option value="30">30</option><option value="60">60</option><option value="66">66 (pantallas de 200 Hz)</option><option value="72">72 (pantallas de 144 Hz)</option><option value="120">120</option></select></label>
+<label class="aj"><span><b>Cuadros por segundo</b>30 alcanza para verlo fluido. Subirlo gasta más GPU.</span><select data-k="fps"><option value="30">30</option><option value="60">60</option><option value="66">66 (pantallas de 200 Hz)</option><option value="72">72 (pantallas de 144 Hz)</option><option value="120">120</option></select></label>
 <h2>Protector de pantalla</h2>
-<label class="aj"><span><b>Usar K3rn como protector</b>Cada pantalla muestra su propio fondo. Si lo apagas, vuelve el que tenías.</span><input type="checkbox" data-k="protector"></label>
-<label class="aj"><span><b>Minutos sin uso</b>Si Windows apaga la pantalla antes, no llegarás a verlo.</span><select data-k="minutos"></select></label>
-<label class="aj"><span><b>Pedir contraseña al volver</b>El equipo queda bloqueado mientras no estás.</span><input type="checkbox" data-k="clave"></label>
+<label class="aj"><span><b>Usar K3rn como protector</b><i data-mac="Aparece cuando no usas el equipo, mientras K3rn está abierto.">Cada pantalla muestra su propio fondo. Si lo apagas, vuelve el que tenías.</i></span><input type="checkbox" data-k="protector"></label>
+<label class="aj"><span><b>Minutos sin uso</b><i data-mac="Si la pantalla se apaga antes, no llegarás a verlo.">Si Windows apaga la pantalla antes, no llegarás a verlo.</i></span><select data-k="minutos"></select></label>
+<label class="aj solo-win"><span><b>Pedir contraseña al volver</b>El equipo queda bloqueado mientras no estás.</span><input type="checkbox" data-k="clave"></label>
 <h2>Pantalla de bloqueo</h2>
-<div class="aj"><span><b>Usar el fondo elegido como imagen</b>Windows no admite animaciones ahí: queda una imagen fija.</span><button type="button" class="chico" id="bloqueo">Poner imagen</button></div>
-<p class="dato">K3rn 1.0.0. Tu configuración queda en este equipo.</p><button type="button" class="chico" id="salir">Cerrar K3rn y quitar los fondos</button></div></main>
+<div class="aj"><span><b>Usar el fondo elegido como imagen</b><i data-mac="macOS muestra ahí tu fondo de escritorio: se reemplaza por una imagen fija.">Windows no admite animaciones ahí: queda una imagen fija.</i></span><button type="button" class="chico" id="bloqueo">Poner imagen</button></div>
+<p class="dato">K3rn 1.1.0. Tu configuración queda en este equipo.</p><button type="button" class="chico" id="salir">Cerrar K3rn y quitar los fondos</button></div></main>
 <div id="llega" hidden><b id="llega-t"></b><button type="button" class="boton" id="llega-si">Poner en la pantalla elegida</button><button type="button" class="boton hueco" id="llega-guarda">Guardar en Míos</button><button type="button" class="boton hueco" id="llega-no">Descartar</button></div>
 <script src="motor/escenas.js"></script><script src="motor/k3rn.js"></script><script src="motor/fondos.js"></script><script src="js/panel.js"></script><script src="app.js"></script></body></html>

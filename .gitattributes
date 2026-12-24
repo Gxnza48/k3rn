@@ -5,3 +5,6 @@
 *.ico binary
 *.nsi text eol=crlf
 *.ps1 text eol=crlf
+*.sh text eol=lf
+*.dmg binary
+*.png binary
