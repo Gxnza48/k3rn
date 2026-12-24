@@ -1,5 +1,6 @@
 // K3rn para macOS. Usa las mismas paginas que la app de Windows (app/ui) dentro de WKWebView, que ya viene con el sistema.
 import Cocoa
+import CryptoKit
 import WebKit
 import ServiceManagement
 import IOKit.ps
@@ -116,7 +117,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         // Al iniciar sesion arranca solo con los fondos; abierta a mano, muestra la ventana.
         let e = NSAppleEventManager.shared().currentAppleEvent, sesion = e?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
         if !sesion { abrir() }; arranque = false
-        if prueba != nil { Prueba.correr(self) }
+        if Config.d["reinicio"] as? Bool == true { Config.d["reinicio"] = nil; Config.guardar(); try? SMAppService.mainApp.register() }
+        if prueba != nil { if ProcessInfo.processInfo.environment["K3RN_ACTUALIZAR"] != nil { Prueba.actualizar(self) } else { Prueba.correr(self) } }
     }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { abrir(); return true }
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
@@ -124,7 +126,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         abrir()
         for u in urls {
             if u.scheme?.lowercased() == "k3rn" { let c = u.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")); if c.count < 4000 { enviar(["t": "importar", "codigo": c]) } }
-            else if u.isFileURL, let d = try? Data(contentsOf: u), d.count < 500_000, let s = String(data: d, encoding: .utf8) { enviar(["t": "importar", "texto": s]) }
+            else if u.isFileURL, let d = try? Data(contentsOf: u), d.count < 5_000_000, let s = String(data: d, encoding: .utf8) { enviar(["t": "importar", "texto": s]) }
         }
     }
     func firmar() -> String { NSScreen.screens.map { "\($0.clave)\($0.frame)\($0.backingScaleFactor)" }.joined() }
@@ -156,7 +158,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     func enviarEstado() { if lista { vista?.enviar(estado()) } }
     func estado() -> Dic {
         let p: [Dic] = NSScreen.screens.enumerated().map { i, s in ["id": s.clave, "nombre": s.localizedName, "x": s.frame.minX, "y": s.frame.minY, "ancho": Int(s.frame.width * s.backingScaleFactor), "alto": Int(s.frame.height * s.backingScaleFactor), "principal": i == 0, "fondo": Config.fondo(s)] }
-        return ["t": "estado", "pantallas": p, "mios": Config.d["mios"] ?? [Any](), "ajustes": ["inicio": SMAppService.mainApp.status == .enabled, "juego": Config.ajuste("juego", true), "bateria": Config.ajuste("bateria", false), "fps": Config.ajuste("fps", 30), "protector": Config.ajuste("protector", false), "minutos": Config.ajuste("minutos", 5), "clave": false] as Dic]
+        return ["t": "estado", "version": Novedad.mia, "pantallas": p, "mios": Config.d["mios"] ?? [Any](), "ajustes": ["inicio": SMAppService.mainApp.status == .enabled, "juego": Config.ajuste("juego", true), "bateria": Config.ajuste("bateria", false), "fps": Config.ajuste("fps", 30), "protector": Config.ajuste("protector", false), "minutos": Config.ajuste("minutos", 5), "clave": false] as Dic]
     }
     func mensaje(_ m: Dic) {
         switch m["t"] as? String {
@@ -177,6 +179,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
             let u = carpeta.appendingPathComponent("fijo-\(Int(Date().timeIntervalSince1970)).png"), viejos = (try? FileManager.default.contentsOfDirectory(at: carpeta, includingPropertiesForKeys: nil))?.filter { $0.lastPathComponent.hasPrefix("fijo-") } ?? []
             do { try d.write(to: u); for s in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(u, for: s, options: [:]) }; viejos.forEach { try? FileManager.default.removeItem(at: $0) } } catch { ok = false; anotar("imagen: \(error)") }
             vista?.enviar(["t": "aviso", "texto": ok ? "Imagen puesta" : "No se pudo"])
+        case "buscar": Novedad.correr(self, "No pude buscar. Revisa tu conexión.") { try await Novedad.buscar(self) }
+        case "actualizar": Novedad.correr(self, "No se pudo actualizar. Sigues con la versión \(Novedad.mia).") { try await Novedad.instalar(self) }
         case "salir": NSApp.terminate(nil)
         default: break
         }
@@ -205,6 +209,53 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     func salirProtector() { vigia?.invalidate(); vigia = nil; if enProtector { enProtector = false; fondos.forEach { $0.protector(false) } } }
 }
 
+// Version nueva: la direccion es fija, y lo que se baja solo se instala si su huella coincide con la publicada.
+enum Novedad {
+    struct Falla: LocalizedError { let texto: String; var visible = false; var errorDescription: String? { texto } }
+    static let mia = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+    // Solo para probar con archivos locales.
+    static let base: String = { let p = ProcessInfo.processInfo.environment["K3RN_ACTUALIZAR"] ?? ""; return p.hasPrefix("file:///") ? p : WEB + "/" }()
+    static var ocupado = false
+    static func correr(_ a: App, _ falla: String, _ f: @escaping () async throws -> Void) {
+        if ocupado { return }; ocupado = true
+        Task { @MainActor in do { try await f() } catch { anotar("actualizar: \(error)"); let v = (error as? Falla).flatMap { $0.visible ? $0.texto : nil }; paso(a, "error", ["texto": v ?? falla]) }; ocupado = false }
+    }
+    @MainActor static func paso(_ a: App, _ p: String, _ m: Dic = [:]) { a.enviar(m.merging(["t": "version", "paso": p]) { x, _ in x }) }
+    static func bajar(_ f: String) async throws -> Data {
+        let (d, r) = try await URLSession(configuration: .ephemeral).data(from: URL(string: base + f)!)
+        if let h = r as? HTTPURLResponse, h.statusCode != 200 { throw Falla(texto: "\(f): \(h.statusCode)") }; return d
+    }
+    static func publicada() async throws -> (version: String, sha: String)? {
+        guard let j = try JSONSerialization.jsonObject(with: await bajar("version.json")) as? Dic, let m = j["mac"] as? Dic, let v = m["version"] as? String, let s = m["sha256"] as? String else { throw Falla(texto: "version.json ilegible") }
+        return v.compare(mia, options: .numeric) == .orderedDescending ? (v, s) : nil
+    }
+    @MainActor static func buscar(_ a: App) async throws { if let n = try await publicada() { paso(a, "hay", ["version": n.version]) } else { paso(a, "aldia") } }
+    static func orden(_ c: String, _ x: [String]) throws { let p = Process(); p.executableURL = URL(fileURLWithPath: c); p.arguments = x; try p.run(); p.waitUntilExit(); if p.terminationStatus != 0 { throw Falla(texto: "\(c) salio con \(p.terminationStatus)") } }
+    @MainActor static func instalar(_ a: App) async throws {
+        guard let n = try await publicada() else { return paso(a, "aldia") }
+        let app = Bundle.main.bundleURL, fm = FileManager.default
+        // Abierta desde el .dmg o desde Descargas, macOS la corre en una copia de solo lectura.
+        if app.path.contains("/AppTranslocation/") || !fm.isWritableFile(atPath: app.deletingLastPathComponent().path) { throw Falla(texto: "Mueve K3rn a Aplicaciones, ábrela desde ahí y prueba de nuevo.", visible: true) }
+        paso(a, "bajando"); let d = try await bajar("descargas/K3rn.dmg"), h = SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
+        if h != n.sha.lowercased() { throw Falla(texto: "la huella no coincide: \(h)") }
+        paso(a, "instalando"); let t = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true), lista = t.appendingPathComponent("K3rn.app"), vieja = t.appendingPathComponent("anterior.app")
+        do {
+            try await Task.detached {
+                let dmg = t.appendingPathComponent("K3rn.dmg"), disco = t.appendingPathComponent("disco").path; try d.write(to: dmg)
+                try orden("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", disco, dmg.path]); defer { try? orden("/usr/bin/hdiutil", ["detach", "-quiet", "-force", disco]) }
+                try orden("/usr/bin/ditto", [disco + "/K3rn.app", lista.path]); try orden("/usr/bin/codesign", ["--verify", "--strict", lista.path])
+            }.value
+            let inicio = SMAppService.mainApp.status == .enabled
+            try fm.moveItem(at: app, to: vieja); do { try fm.moveItem(at: lista, to: app) } catch { try fm.moveItem(at: vieja, to: app); throw error }
+            // La firma local cambia con cada version: el inicio de sesion se vuelve a anotar al abrir.
+            if inicio { Config.d["reinicio"] = true; Config.guardar() }
+        } catch { try? fm.removeItem(at: t); throw error }
+        // Reabre recien cuando esta copia termino: antes, macOS solo la traeria al frente.
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.environment = ["PATH": "/usr/bin:/bin"]
+        p.arguments = ["-c", "while kill -0 $1 2>/dev/null; do sleep 0.2; done; rm -rf \"$3\"; open \"$2\"", "sh", "\(ProcessInfo.processInfo.processIdentifier)", app.path, t.path]; try p.run(); NSApp.terminate(nil)
+    }
+}
+
 // K3RN_PRUEBA=carpeta: recorre la app sola y deja resultados y capturas. La corre GitHub Actions en una Mac real.
 enum Prueba {
     static var r: [String] = []
@@ -215,6 +266,11 @@ enum Prueba {
     static func ve(_ n: String, _ ok: Bool, _ d: String = "") { r.append("\(ok ? "OK   " : "FALLA") \(n) \(d)") }
     static func espera(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
     static func cuadros(_ f: Vista) async -> Int { Int(await js(f, "return window.K3RN_MOTOR ? K3RN_MOTOR.cuadros : -1")) ?? -2 }
+    // Aprieta el boton de verdad. Si la actualizacion sale bien, esta copia termina antes de escribir el resultado.
+    static func actualizar(_ a: App) { Task { @MainActor in
+        let u = a.vista!; for _ in 0..<40 { await espera(0.5); if await js(u, "return document.getElementById('actualizar').hidden") == "0" { break } }
+        anotar("boton: " + (await js(u, "return document.getElementById('actualizar').textContent"))); await foto(u, "hay"); _ = await js(u, "document.getElementById('actualizar').click(); return 1"); await espera(12)
+        anotar("sigue abierta: " + (await js(u, "return document.getElementById('ver-d').textContent"))); try? Data("no actualizo".utf8).write(to: carpeta.appendingPathComponent("no-actualizo.txt")); NSApp.terminate(nil) } }
     static func correr(_ a: App) { Task { @MainActor in
         await espera(8); let f = a.fondos[0].vista; ve("webgl2", await js(f, "return !!window.K3RN_MOTOR") == "1", await js(f, "const g=document.createElement('canvas').getContext('webgl2'); return g ? g.getParameter(g.VERSION) : 'sin webgl2'"))
         ve("tamano", true, await js(f, "return [innerWidth,innerHeight,devicePixelRatio,document.querySelector('canvas').width].join(' ')")); let u = a.vista!; for _ in 0..<40 { if await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "40" { break }; await espera(0.5) }
@@ -224,6 +280,7 @@ enum Prueba {
         _ = await js(u, "document.querySelector('.carta[data-id=donut]').dispatchEvent(new PointerEvent('pointerenter',{pointerType:'mouse'})); return 1"); await espera(1.5); let h0 = Int(await js(u, "return K3RN_HOVER.cuadros")) ?? 0; await espera(1); let h1 = Int(await js(u, "return K3RN_HOVER.cuadros")) ?? 0; ve("hover anima", h1 - h0 > 15, "\(h1 - h0) fps"); _ = await js(u, "document.querySelector('.carta[data-id=donut]').dispatchEvent(new PointerEvent('pointerleave')); return 1")
         _ = await js(u, "document.querySelector('.carta[data-id=memento]>button').click(); return 1"); await espera(1); ve("elegir", "\(Config.fondo(a.fondos[0].pantalla))".contains("memento"))
         _ = await js(u, "document.getElementById('guardar').click(); return 1"); await espera(0.5); ve("guardar en Mios", (Config.d["mios"] as? [Any])?.count == 1)
+        _ = await js(u, "const c=document.createElement('canvas'); c.width=c.height=300; const x=c.getContext('2d'); x.fillStyle='#e33'; x.beginPath(); x.arc(150,150,120,0,7); x.fill(); x.fillStyle='#3ae'; x.fillRect(120,60,60,180); const b=await new Promise(r=>c.toBlob(r)), d=new DataTransfer(); d.items.add(new File([b],'pelota.png',{type:'image/png'})); const i=document.querySelector('#panel input[type=file]'); i.files=d.files; i.dispatchEvent(new Event('change')); return 1"); await espera(2.5); ve("imagen a ascii", "\(Config.fondo(a.fondos[0].pantalla))".contains("pelota"), await js(u, "return document.getElementById('nombre').value")); await foto(u, "imagen"); await foto(f, "imagen-fondo")
         let cod = await js(u, "return K3RN.codificar({...K3RN_FONDOS[5],nombre:'Desde la web'})"); NSWorkspace.shared.open(URL(string: "k3rn://fondo/" + cod)!); await espera(3); ve("enlace k3rn://", await js(u, "return document.getElementById('llega').hidden") == "0", await js(u, "return document.getElementById('llega-t').textContent")); _ = await js(u, "document.getElementById('llega-no').click(); return 1")
         let arch = carpeta.appendingPathComponent("prueba ñ.k3rn"); try? Data("{\"k3rn\":1,\"fondos\":[{\"nombre\":\"Archivo\",\"escena\":\"dona\"}]}".utf8).write(to: arch); NSWorkspace.shared.open(arch); await espera(3); ve("archivo .k3rn", await js(u, "return document.getElementById('llega').hidden") == "0", await js(u, "return document.getElementById('llega-t').textContent")); _ = await js(u, "document.getElementById('llega-no').click(); return 1")
         _ = await js(u, "document.getElementById('exportar').click(); return 1"); await espera(2); let des = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]; ve("exportar", ((try? FileManager.default.contentsOfDirectory(atPath: des.path)) ?? []).contains { $0.hasSuffix(".k3rn") })

@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -129,6 +129,23 @@ class Ventana : Form {
   void Enviar(string j) { if (!lista || ctrl == null) { cola.Enqueue(j); return; } ctrl.CoreWebView2.PostWebMessageAsJson(j); }
 }
 
+// Version nueva: la direccion es fija, y lo que se baja solo se ejecuta si su huella coincide con la publicada.
+static class Novedad {
+  static int ocupado; static string Base { get { string p = Environment.GetEnvironmentVariable("K3RN_ACTUALIZAR"); return p != null && p.StartsWith("file:///") ? p : K3rn.WEB + "/"; } } // solo para probar con archivos locales
+  public static string Mia { get { return System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
+  static void Paso(string p, string k = "texto", string v = "") { K3rn.Decir(new Dic { { "t", "version" }, { "paso", p }, { k, v } }); }
+  static byte[] Bajar(string f) { System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12; using (System.Net.WebClient c = new System.Net.WebClient()) { c.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore); return c.DownloadData(Base + f); } }
+  static Dic Publicada() { return (Dic)new JavaScriptSerializer().Deserialize<Dic>(Encoding.UTF8.GetString(Bajar("version.json")))["win"]; }
+  static bool EsNueva(Dic d) { return new Version((string)d["version"]) > new Version(Mia); }
+  static void Correr(Action a, string falla) { if (Interlocked.Exchange(ref ocupado, 1) == 1) return; Task.Run(() => { try { a(); } catch (Exception e) { K3rn.Log("actualizar: " + e.Message); Paso("error", "texto", falla); } finally { ocupado = 0; } }); }
+  public static void Buscar() { Correr(() => { Dic d = Publicada(); if (EsNueva(d)) Paso("hay", "version", (string)d["version"]); else Paso("aldia"); }, "No pude buscar. Revisa tu conexión."); }
+  public static void Instalar() { Correr(() => { Dic d = Publicada(); if (!EsNueva(d)) { Paso("aldia"); return; } Paso("bajando"); byte[] b = Bajar("descargas/K3rn-Setup.exe"); string h; using (System.Security.Cryptography.SHA256 s = System.Security.Cryptography.SHA256.Create()) h = BitConverter.ToString(s.ComputeHash(b)).Replace("-", "");
+      if (!h.Equals((string)d["sha256"], StringComparison.OrdinalIgnoreCase)) throw new Exception("la huella no coincide: " + h);
+      string c = Path.Combine(K3rn.Perfil, "actualizar"), f = Path.Combine(c, "K3rn-Setup.exe"); Directory.CreateDirectory(c); File.WriteAllBytes(f, b); Paso("instalando"); Process.Start(new ProcessStartInfo(f, "/S /ABRIR") { UseShellExecute = false, WorkingDirectory = c });
+      Thread.Sleep(45000); throw new Exception("el instalador no cerro la app"); }, "No se pudo actualizar. Sigues con la versión " + Mia + "."); }
+  public static void Limpiar() { try { string c = Path.Combine(K3rn.Perfil, "actualizar"); if (Directory.Exists(c)) Directory.Delete(c, true); } catch { } }
+}
+
 static class K3rn {
   public const string WEB = "https://k3rn.vercel.app"; const string RUN = @"Software\Microsoft\Windows\CurrentVersion\Run", ESCR = @"Control Panel\Desktop";
   public static readonly string Dir = AppDomain.CurrentDomain.BaseDirectory; public static string Perfil; public static bool Saliendo; public static Icon Icono; public static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 64000000 };
@@ -148,7 +165,7 @@ static class K3rn {
     if (!mio) { Win.AllowSetForegroundWindow(-1); Avisar(modo == "--inicio" ? "" : "abrir " + a); return; }
     try { CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch { if (MessageBox.Show("K3rn necesita Microsoft Edge WebView2, que en este equipo no esta instalado. ¿Abrir la pagina oficial de Microsoft para descargarlo?", "K3rn", MessageBoxButtons.YesNo) == DialogResult.Yes) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703"); return; }
     // La prioridad baja va solo en el hilo que dibuja los fondos: en el proceso entero la heredaba la ventana y se sentia pesada.
-    Bandeja(); Escuchar(); SystemEvents.SessionSwitch += (o, e) => { if (e.Reason == SessionSwitchReason.SessionLock) bloqueada = true; else if (e.Reason == SessionSwitchReason.SessionUnlock) bloqueada = false; };
+    Task.Delay(20000).ContinueWith(x => Novedad.Limpiar()); Bandeja(); Escuchar(); SystemEvents.SessionSwitch += (o, e) => { if (e.Reason == SessionSwitchReason.SessionLock) bloqueada = true; else if (e.Reason == SessionSwitchReason.SessionUnlock) bloqueada = false; };
     System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = 1000 }; t.Tick += delegate { Revisar(); }; t.Start(); pantallas = Pantallas.Lista(); Armar();
     if (modo != "--inicio" && !(modo == "--reinicio" && args.Length < 2)) Abrir(modo == "--reinicio" ? "" : a); Application.Run(); Cerrar();
   }
@@ -174,12 +191,12 @@ static class K3rn {
   static void Abrir(string que) {
     if (ventana == null) { ventana = new Ventana(); ventana.Show(); ventana.Abrir(); } if (ventana.WindowState == FormWindowState.Minimized) ventana.WindowState = FormWindowState.Normal; ventana.Activate(); Win.SetForegroundWindow(ventana.Handle);
     try { if (que.StartsWith("k3rn://", StringComparison.OrdinalIgnoreCase)) { string c = que.Substring(que.IndexOf("fondo/", StringComparison.OrdinalIgnoreCase) + 6).TrimEnd('/'); if (c.Length < 4000) ventana.Enviar(new Dic { { "t", "importar" }, { "codigo", c } }); }
-      else if (que.EndsWith(".k3rn", StringComparison.OrdinalIgnoreCase) && File.Exists(que) && new FileInfo(que).Length < 500000) ventana.Enviar(new Dic { { "t", "importar" }, { "texto", File.ReadAllText(que) } }); } catch (Exception e) { Log("importar: " + e.Message); }
+      else if (que.EndsWith(".k3rn", StringComparison.OrdinalIgnoreCase) && File.Exists(que) && new FileInfo(que).Length < 5000000) ventana.Enviar(new Dic { { "t", "importar" }, { "texto", File.ReadAllText(que) } }); } catch (Exception e) { Log("importar: " + e.Message); }
   }
   public static void CerroVentana() { ventana = null; }
 
   static Dic Estado() { List<object> l = new List<object>(); foreach (Pantalla p in pantallas) l.Add(new Dic { { "id", p.Id }, { "nombre", p.Nombre }, { "x", p.S.Bounds.X }, { "y", p.S.Bounds.Y }, { "ancho", p.S.Bounds.Width }, { "alto", p.S.Bounds.Height }, { "principal", p.S.Primary }, { "fondo", Config.FondoDe(p) } });
-    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "fps", Config.Num("fps", 30) },
+    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "version", Novedad.Mia }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "fps", Config.Num("fps", 30) },
       { "protector", string.Equals(e.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase) }, { "minutos", Math.Max(1, Entero(e.GetValue("ScreenSaveTimeOut"), 300) / 60) }, { "clave", (e.GetValue("ScreenSaverIsSecure") as string) == "1" } } } }; }
   static int Entero(object o, int d) { int n; return int.TryParse(o as string, out n) ? n : d; }
   static string Scr { get { return Path.Combine(Dir, "K3rn.scr"); } }
@@ -191,8 +208,11 @@ static class K3rn {
       case "mios": Config.D["mios"] = m["lista"]; Config.Guardar(); break;
       case "ajustes": Ajustar((Dic)m["a"]); v.Enviar(Estado()); break;
       case "bloqueo": { string e = Bloqueo(Convert.FromBase64String((string)m["png"])); v.Enviar(new Dic { { "t", "aviso" }, { "texto", e } }); break; }
+      case "buscar": Novedad.Buscar(); break;
+      case "actualizar": Novedad.Instalar(); break;
       case "salir": Salir(); break;
     } }
+  public static void Decir(Dic d) { hilo.Post(delegate { if (ventana != null) ventana.Enviar(d); }, null); }
   static void Ajustar(Dic a) {
     foreach (KeyValuePair<string, object> x in a) switch (x.Key) {
       case "inicio": using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RUN)) if ((bool)x.Value) k.SetValue("K3rn", "\"" + Path.Combine(Dir, "K3rn.exe") + "\" --inicio"); else k.DeleteValue("K3rn", false); break;

@@ -128,6 +128,15 @@ uniform sampler2D uTexto; uniform vec2 uTextoTam; mat2 GR; void preparar(){ GR=r
 float mapa(vec3 p){ p.xz*=GR; vec2 q=clamp(p.xy,-uTextoTam*.985,uTextoTam*.985);
   float d=textureLod(uTexto,q/uTextoTam*.5+.5,0.).r+length(p.xy-q); return extruir(d,p.z,.13); }`, [.95, .40], .8),
 
+// La textura trae la distancia al borde en r y el color de la imagen en gba. El grosor crece hacia adentro, como un globo.
+imagen: M('Tu imagen', `
+uniform sampler2D uTexto; uniform vec2 uTextoTam; uniform float uVolumen,uTinte; mat2 GR; void preparar(){ GR=rot(.75*sin(uTg)); }
+vec4 pinta(vec2 q){ return textureLod(uTexto,q/uTextoTam*.5+.5,0.); }
+float mapa(vec3 p){ p.xz*=GR; vec2 q=clamp(p.xy,-uTextoTam*.985,uTextoTam*.985); float d=pinta(q).r+length(p.xy-q),k=clamp(-d/.42,0.,1.);
+  vec2 w=vec2(d,abs(p.z)-.05-uVolumen*.6*k*(2.-k)); return min(max(w.x,w.y),0.)+length(max(w,0.))-.02; }
+vec4 tinta(vec3 p,vec3 b){ p.xz*=GR; vec3 f=pinta(clamp(p.xy,-uTextoTam*.985,uTextoTam*.985)).gba; float l=dot(f,vec3(.3,.59,.11)),m=max(f.r,max(f.g,f.b));
+  return vec4(mix(f+.17*(1.-m),b*(.35+.85*l),uTinte),.35+.95*l); }`, [.8, .5], .45),
+
 k3rn: M('K3rn', `
 uniform float uKern; mat2 GR; void preparar(){ GR=rot(.26*sin(uTg)); }
 float mapa(vec3 p){ p.xz*=GR; float e=1.+uKern, d; vec2 q=p.xy-vec2(-1.44*e,0.);

@@ -1,6 +1,8 @@
 ; Instalador por usuario: no pide permisos de administrador.
 Unicode true
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
+Var YA
 !define CLAVE "Software\Microsoft\Windows\CurrentVersion\Uninstall\K3rn"
 Name "K3rn"
 OutFile "..\web\descargas\K3rn-Setup.exe"
@@ -10,10 +12,10 @@ RequestExecutionLevel user
 ; combinacion de compresion solida, nsExec (ejecucion oculta) y System::Call. No volver a meterlos: cuestan 80 KB.
 SetCompressor zlib
 ManifestDPIAware true
-VIProductVersion "1.1.1.0"
+VIProductVersion "1.2.0.0"
 VIAddVersionKey "ProductName" "K3rn"
 VIAddVersionKey "FileDescription" "Instalador de K3rn"
-VIAddVersionKey "FileVersion" "1.1.1"
+VIAddVersionKey "FileVersion" "1.2.0"
 VIAddVersionKey "LegalCopyright" "K3rn"
 !define MUI_ICON "k3rn.ico"
 !define MUI_UNICON "k3rn.ico"
@@ -23,9 +25,23 @@ VIAddVersionKey "LegalCopyright" "K3rn"
 !insertmacro MUI_LANGUAGE "Spanish"
 Section
   ; Si ya estaba instalado, se le pide que cierre para poder reemplazar los archivos.
-  IfFileExists "$INSTDIR\K3rn.exe" 0 +3
+  StrCpy $YA 0
+  IfFileExists "$INSTDIR\K3rn.exe" 0 copiar
+    StrCpy $YA 1
     ExecWait '"$INSTDIR\K3rn.exe" --cerrar'
-    Sleep 1800
+    ; Se espera a que Windows suelte el .exe (hasta 15 s): en modo silencioso NSIS saltea los archivos en uso y quedaba mezclado.
+    StrCpy $1 0
+  esperar:
+    Sleep 500
+    ClearErrors
+    FileOpen $0 "$INSTDIR\K3rn.exe" a
+    IfErrors 0 libre
+    IntOp $1 $1 + 1
+    IntCmp $1 30 0 esperar
+    Abort "K3rn sigue abierto. Ciérralo y prueba de nuevo."
+  libre:
+    FileClose $0
+  copiar:
   SetOutPath "$INSTDIR"
   File "..\build\K3rn.exe" "..\build\K3rn.scr" "..\build\Microsoft.Web.WebView2.Core.dll" "..\build\WebView2Loader.dll"
   RMDir /r "$INSTDIR\ui"
@@ -34,6 +50,8 @@ Section
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
   CreateShortCut "$SMPROGRAMS\K3rn.lnk" "$INSTDIR\K3rn.exe"
+  ; Solo la primera vez: al actualizar se respeta a quien apago el inicio automatico.
+  IntCmp $YA 1 +2
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "K3rn" '"$INSTDIR\K3rn.exe" --inicio'
   WriteRegStr HKCU "Software\Classes\k3rn" "" "URL:K3rn"
   WriteRegStr HKCU "Software\Classes\k3rn" "URL Protocol" ""
@@ -43,7 +61,7 @@ Section
   WriteRegStr HKCU "Software\Classes\K3rn.Fondo\DefaultIcon" "" "$INSTDIR\K3rn.exe,0"
   WriteRegStr HKCU "Software\Classes\K3rn.Fondo\shell\open\command" "" '"$INSTDIR\K3rn.exe" "%1"'
   WriteRegStr HKCU "${CLAVE}" "DisplayName" "K3rn"
-  WriteRegStr HKCU "${CLAVE}" "DisplayVersion" "1.1.1"
+  WriteRegStr HKCU "${CLAVE}" "DisplayVersion" "1.2.0"
   WriteRegStr HKCU "${CLAVE}" "Publisher" "K3rn"
   WriteRegStr HKCU "${CLAVE}" "DisplayIcon" "$INSTDIR\K3rn.exe"
   WriteRegStr HKCU "${CLAVE}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
@@ -53,8 +71,15 @@ Section
   WriteRegDWORD HKCU "${CLAVE}" "NoRepair" 1
 SectionEnd
 Function .onInstSuccess
-  IfSilent +2
+  ; El boton Actualizar corre esto en silencio con /ABRIR para volver a mostrar la app.
+  IfSilent 0 abrir
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/ABRIR" $1
+  IfErrors fin
+  abrir:
   Exec '"$INSTDIR\K3rn.exe"'
+  fin:
 FunctionEnd
 Section "Uninstall"
   ; Cierra la app, devuelve el protector de pantalla que habia y saca el inicio automatico.

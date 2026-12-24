@@ -14,8 +14,14 @@ const LETRAS = {
   lineas: { nombre: 'Líneas', rampa: '·-–=≡╪╬', signos: '─│┌┐└┘├┤┬┴┼═║╒╓╔╕╖╗╘╙╚╛╜' },
 };
 const BASE = { v: 1, nombre: 'Sin nombre', escena: 'etiqueta', c: ['#fff573', '#ff9e33', '#ff548f', '#cc9eff'], fondo: '#000000', atras: '#40404a',
-  vel: 1, giro: 1, escala: 1, x: 0, y: 0, inclina: 0, densidad: 14, brillo: .5, letras: 'codigo', capa: 'codigo', capaInt: .5, rayos: 0, glitch: 0, barrido: 1, texto: 'HOLA' };
-const RANGO = { vel: [0, 3], giro: [-3, 3], escala: [.4, 1.8], x: [-.6, .6], y: [-.4, .4], inclina: [-1, 1], densidad: [8, 36], brillo: [0, 1], capaInt: [0, 1], rayos: [0, 1], glitch: [0, 1], barrido: [0, 1] };
+  vel: 1, giro: 1, escala: 1, x: 0, y: 0, inclina: 0, densidad: 14, brillo: .5, letras: 'codigo', capa: 'codigo', capaInt: .5, rayos: 0, glitch: 0, barrido: 1, volumen: .5, tinte: 0, texto: 'HOLA', img: '' };
+const RANGO = { vel: [0, 3], giro: [-3, 3], escala: [.4, 1.8], x: [-.6, .6], y: [-.4, .4], inclina: [-1, 1], densidad: [8, 36], brillo: [0, 1], capaInt: [0, 1], rayos: [0, 1], glitch: [0, 1], barrido: [0, 1], volumen: [0, 1], tinte: [0, 1] };
+
+// Imagen de un fondo: base64 de [1, ancho, alto] y dos bytes por pixel (rgb de 5 bits y uno de "es objeto").
+// Es un formato propio y no un PNG para que nada de afuera pase por un decodificador, ni aca ni en la app nativa.
+let imgOk = '', imgBytes = null;
+function leerImagen(s) { if (s && s === imgOk) return imgBytes; if (typeof s !== 'string' || s.length < 100 || s.length > 43700 || !/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return null;
+  try { const b = Uint8Array.from(atob(s), c => c.charCodeAt(0)); if (b[0] !== 1 || b[1] < 8 || b[1] > 128 || b[2] < 8 || b[2] > 128 || b.length !== 3 + b[1] * b[2] * 2) return null; imgOk = s; return imgBytes = b; } catch { return null; } }
 
 // Todo lo que llega de afuera (enlaces, archivos .k3rn) pasa por aca: solo salen valores conocidos y acotados.
 function normalizar(e) {
@@ -29,6 +35,7 @@ function normalizar(e) {
   if (CAPAS.includes(e.capa)) o.capa = e.capa;
   const limpio = (s, n) => s.replace(/[\u0000-\u001f\u007f<>"'`]/g, m => (n === 14 && m >= ' ' ? m : '')).slice(0, n);
   if (typeof e.nombre === 'string') o.nombre = limpio(e.nombre, 40).trim() || BASE.nombre;
+  if (o.escena === 'imagen') { if (leerImagen(e.img)) o.img = e.img; else o.escena = BASE.escena; }
   if (typeof e.texto === 'string') o.texto = limpio(e.texto, 14) || BASE.texto;
   return o;
 }
@@ -81,7 +88,7 @@ void main(){
         vec3 l=normalize(vec3(.45,.7,-.9)); float dif=max(dot(n,l),0.),esp=pow(max(dot(reflect(-l,n),-rd),0.),18.);
         float barr=uBarrido*exp(-pow((p.x+p.y*.6-mix(-3.5,3.5,fract(uT*.16)))*2.6,2.));
         float ao=clamp(mapa(p+n*.30)/.30,0.,1.); ao=.18+.82*ao; float L=.10+.42*dif+.5*esp+.4*barr+.42*ruido(p.xy*2.6+vec2(uT*.35,-uT*.5))+fl*.6; L*=ao;
-        cb+=grad(.5+.27*p.x-.20*p.y+.08*sin(uT*.45))*(.70+.5*L)*(.35+.65*ao)+esp*.25+barr*.12+fl*.3; luz+=min(L,1.); cub+=1.; } } }
+        vec4 tn=tinta(p,grad(.5+.27*p.x-.20*p.y+.08*sin(uT*.45))); cb+=tn.rgb*(.70+.5*L)*(.35+.65*ao)+esp*.25+barr*.12+fl*.3; luz+=min(L*tn.a,1.); cub+=1.; } } }
   if(cub>0.){ col=cb/cub; den=max(luz/4.,.07); modelo=1.; }
 ` : `
   Salida o=Salida(0.,0.,0.,0.); preparar(); campo(uv,cel,o); den=clamp(o.den,0.,1.); col=grad(o.g)*o.luz*(1.+fl); cod=o.cod;
@@ -124,7 +131,7 @@ void main(){ vec2 px=uFoco+(gl_FragCoord.xy-uFoco)/uZoom,uv=px/uRes,q=(px-.5*uRe
   o.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+uT)*43758.5453)-.5)/255.*step(.004,max(o.r,max(o.g,o.b))); o.a=1.; }`;
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}';
 
-function fuente(id) { const e = ESC[id], pre = e.tipo === 'modelo' ? `const vec2 LIM=vec2(${e.lim.map(n => n.toFixed(3))}); const float PASO=${e.paso.toFixed(3)};\n` : 'void preparar(){}\n'; return COMUN + pre + e.glsl + CUERPO(e.tipo); }
+function fuente(id) { const e = ESC[id], pre = e.tipo === 'modelo' ? `const vec2 LIM=vec2(${e.lim.map(n => n.toFixed(3))}); const float PASO=${e.paso.toFixed(3)};\n` : 'void preparar(){}\n'; return COMUN + pre + e.glsl + (e.glsl.includes('vec4 tinta(') ? '' : '\nvec4 tinta(vec3 p,vec3 b){ return vec4(b,1.); }') + CUERPO(e.tipo); }
 
 class Motor {
   // o: {fps, dpr, celdaMin (alto minimo de letra en px), densidad (fija la de todas), zoom (atlas grande), conservar}
@@ -170,20 +177,23 @@ class Motor {
   // Texto libre: se dibuja en un canvas y se convierte en un campo de distancias para poder extruirlo en 3D.
   _texto(s) { if (s === this.textoDe) return; this.textoDe = s; const H = 96, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), F = '800 66px "Cascadia Mono",Consolas,Menlo,monospace';
     x.font = F; const W = Math.min(720, Math.ceil(x.measureText(s).width) + 30); c.width = W; c.height = H; x.font = F; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, W / 2, H * .52, W - 24);
-    const a = x.getImageData(0, 0, W, H).data, INF = 1e9, edt = (f, n) => { const v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n); let k = 0; z[0] = -INF; z[1] = INF;
+    const a = x.getImageData(0, 0, W, H).data; this._silueta(W, H, i => a[i * 4 + 3] > 127, null, Math.min(1.9, 1.05 * W / H)); }
+  _imagen(s) { if (s === this.textoDe) return; this.textoDe = s; const b = leerImagen(s), W = b[1], H = b[2], v = i => b[3 + i * 2] << 8 | b[4 + i * 2]; this._silueta(W, H, i => v(i) & 1, i => { const c = v(i); return [(c >> 11) / 31, (c >> 6 & 31) / 31, (c >> 1 & 31) / 31]; }, Math.min(1.5, 1.12 * W / H)); }
+  // Textura con la distancia al borde (exacta, Felzenszwalb) y, si hay, el color de cada pixel.
+  _silueta(W, H, esta, color, hw) { const INF = 1e9, edt = (f, n) => { const v = new Int32Array(n), z = new Float64Array(n + 1), d = new Float64Array(n); let k = 0; z[0] = -INF; z[1] = INF;
       for (let q = 1; q < n; q++) { let r; do { r = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); } while (r <= z[k] && --k > -1); k++; v[k] = q; z[k] = r; z[k + 1] = INF; } k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) ** 2 + f[v[k]]; } return d; };
-    const campo = dentro => { const m = new Float64Array(W * H); for (let i = 0; i < W * H; i++) m[i] = (a[i * 4 + 3] > 127) === dentro ? 0 : 1e7; for (let i = 0; i < W; i++) { const col = new Float64Array(H); for (let j = 0; j < H; j++) col[j] = m[j * W + i]; const d = edt(col, H); for (let j = 0; j < H; j++) m[j * W + i] = d[j]; }
+    const campo = dentro => { const m = new Float64Array(W * H); for (let i = 0; i < W * H; i++) m[i] = !!esta(i) === dentro ? 0 : 1e7; for (let i = 0; i < W; i++) { const col = new Float64Array(H); for (let j = 0; j < H; j++) col[j] = m[j * W + i]; const d = edt(col, H); for (let j = 0; j < H; j++) m[j * W + i] = d[j]; }
       for (let j = 0; j < H; j++) m.set(edt(m.slice(j * W, j * W + W), W), j * W); return m; };
-    const af = campo(true), de = campo(false), hw = Math.min(1.9, 1.05 * W / H), esc = 2 * hw / W, px = new Float32Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) px[((H - 1 - j) * W + i) * 4] = (Math.sqrt(af[j * W + i]) - Math.sqrt(de[j * W + i])) * esc;
+    const af = campo(true), de = campo(false), esc = 2 * hw / W, px = new Float32Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, o = ((H - 1 - j) * W + i) * 4; px[o] = (Math.sqrt(af[k]) - Math.sqrt(de[k])) * esc; if (color) px.set(color(k), o + 1); }
     const gl = this.gl; if (this.txT) gl.deleteTexture(this.txT); this.txT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.txT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.FLOAT, px);
     for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); this.txTam = [hw, hw * H / W]; }
   _tx(n, x) { this.gl.activeTexture(this.gl.TEXTURE0 + n); this.gl.bindTexture(this.gl.TEXTURE_2D, x); }
   _pase(P, b, w, h, pon) { const gl = this.gl, u = this._u(P); gl.useProgram(P.p); pon(u, gl); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   get N() { return Math.min(this.H, this.W / 1.25); }
-  _escena(cfg, destino) { const D = this.din; if (cfg.escena === 'texto') this._texto(cfg.texto); this._tx(0, null); this._tx(1, null); this._tx(2, null); this._tx(3, cfg.escena === 'texto' ? this.txT : null);
+  _escena(cfg, destino) { const D = this.din; const forma = cfg.escena === 'texto' || cfg.escena === 'imagen'; if (forma) cfg.img ? this._imagen(cfg.img) : this._texto(cfg.texto); this._tx(0, null); this._tx(1, null); this._tx(2, null); this._tx(3, forma ? this.txT : null);
     this._pase(this.programa(cfg.escena), destino, this.gx, this.gy, (u, gl) => { const f = (k, ...v) => u[k] && gl['uniform' + v.length + 'f'](u[k], ...v);
       f('uRes', this.W, this.H); f('uCelda', this.cw, this.ch); f('uGrilla', this.gx, this.gy); f('uN', this.N); f('uT', this.t); f('uTg', this.tg); f('uPos', cfg.x + D.x, cfg.y + D.y); f('uEscala', cfg.escala * D.escala); f('uIncl', cfg.inclina); f('uMouse', ...D.mouse);
-      f('uCapaInt', cfg.capaInt); f('uRayos', cfg.rayos); f('uGlitch', cfg.glitch); f('uBarrido', cfg.barrido); f('uKern', D.kern); cfg.c.forEach((c, i) => f('uC' + i, ...rgb(c))); f('uAtras', ...rgb(cfg.atras)); if (u.uCapa) gl.uniform1i(u.uCapa, CAPAS.indexOf(cfg.capa));
+      f('uCapaInt', cfg.capaInt); f('uRayos', cfg.rayos); f('uGlitch', cfg.glitch); f('uBarrido', cfg.barrido); f('uKern', D.kern); f('uVolumen', cfg.volumen); f('uTinte', cfg.tinte); cfg.c.forEach((c, i) => f('uC' + i, ...rgb(c))); f('uAtras', ...rgb(cfg.atras)); if (u.uCapa) gl.uniform1i(u.uCapa, CAPAS.indexOf(cfg.capa));
       if (u.uTexto) { gl.uniform1i(u.uTexto, 3); f('uTextoTam', ...this.txTam); } if (u.uHora) { const d = new Date(), h = d.getHours(), m = d.getMinutes(); gl.uniform4i(u.uHora, h / 10 | 0, h % 10, m / 10 | 0, m % 10); } }); }
   dibujar() { const gl = this.gl, T = this.tex, mez = this.previa && this.mz < 1; this._atlas(); this._escena(this.cfg, T[0][1]); let cel = T[0][0];
     if (mez) { this._escena(this.previa, T[1][1]); this._tx(3, null); this._tx(0, T[1][0]); this._tx(1, T[0][0]); for (const n of [0, 1]) { gl.activeTexture(gl.TEXTURE0 + n); gl.generateMipmap(gl.TEXTURE_2D); } this._pase(this.pM, T[2][1], this.gx, this.gy, (u, q) => { q.uniform1i(u.uA, 0); q.uniform1i(u.uB, 1); q.uniform1f(u.uM, this.mz); q.uniform1f(u.uT, this.t); }); cel = T[2][0]; }
@@ -201,5 +211,5 @@ class Motor {
 }
 // Imagen fija a la resolucion que se pida.
 function foto(cfg, ancho, alto, t = 27.9, tg = .35, tipo = 'image/png') { const c = document.createElement('canvas'), m = new Motor(c, cfg, { ancho, alto, t, tg, conservar: true }); m.dibujar(); return new Promise(r => c.toBlob(b => { m.destruir(); r(b); }, tipo, .9)); }
-g.K3RN = { ESCENAS: ESC, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, fuente, PASES: { VERT, HALO, FINAL, MEZCLA } };
+g.K3RN = { ESCENAS: ESC, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA } };
 })(window);
