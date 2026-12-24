@@ -32,7 +32,7 @@ const medir = () => { vh = innerHeight; for (const k in sec) { const r = sec[k].
 addEventListener('resize', medir); addEventListener('load', medir); document.fonts?.ready.then(medir); new ResizeObserver(medir).observe(document.body); medir();
 addEventListener('scroll', () => { y = scrollY; }, { passive: true }); addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { tx = e.clientX / innerWidth * 2 - 1; ty = 1 - e.clientY / innerHeight * 2; } }, { passive: true });
 const P = k => lim((ys - geo[k].t) / Math.max(1, geo[k].h - vh));
-const marcas = $$('#marcas i'), pie = $('.hero-pie'), f1 = $('#f1'), f2 = $('#f2'), cajaMarcas = $('#marcas'), ver = (el, o, d = 0) => { el.style.opacity = o; el.style.visibility = o < .01 ? 'hidden' : 'visible'; el.style.transform = d ? `translateY(${d}px)` : ''; };
+const pie = $('.hero-pie'), f1 = $('#f1'), f2 = $('#f2'), ver = (el, o, d = 0) => { el.style.opacity = o; el.style.visibility = o < .01 ? 'hidden' : 'visible'; el.style.transform = d ? `translateY(${d}px)` : ''; };
 let activo = -1;
 
 function cuadro() {
@@ -43,8 +43,7 @@ function cuadro() {
       const p = P('hero'), k = suave(tramo(p, 0, .32)) * .62, z1 = tramo(p, .24, .5), z2 = tramo(p, .66, .9), z = p < .58 ? Math.pow(20, suave(z1)) : Math.pow(20, 1 - suave(z2)); m.o.densidad = DB; D.kern = k; D.zoom = quieto ? 1 : z;
       const N = m.N / m.W * innerWidth, fz = 1.5 / 4.83 * N * HERO.escala, cx = innerWidth / 2, cy = vh / 2 - HERO.y * N; D.foco = p < .58 ? [(cx + (-.48 * (1 + k) + .06) * fz) / innerWidth, (cy - .07 * fz) / vh] : [.5, .53]; if (p < .58) D.mouse = [mx * .55 * (1 - z1), my * .5 * (1 - z1)];
       if (p < .58) poner('hero', HERO, clave === '' || clave === 'horizonte-h' ? 0 : .8); else poner('horizonte-h', por('horizonte'), clave === 'hero' ? 0 : .8);
-      $('#lienzo').style.opacity = 1 - .72 * tramo(p, .42, .5) * (1 - tramo(p, .64, .74)); ver(pie, 1 - tramo(p, .05, .16), -80 * tramo(p, .05, .18)); ver(f1, tramo(p, .46, .51) * (1 - tramo(p, .62, .67)), 0); ver(f2, tramo(p, .86, .93), 0); cajaMarcas.style.opacity = 1 - tramo(p, .2, .27);
-      const e = 1 + k, C = [-1.44, -.48, .48, 1.44].map(v => v * e); marcas.forEach((el, i) => { const a = C[i] + .41, b = C[i + 1] - .41, x0 = cx + a * fz, x1 = cx + b * fz; el.style.width = Math.max(4, x1 - x0) + 'px'; el.style.transform = `translate(${x0}px,${cy + .82 * fz}px)`; el.firstElementChild.textContent = Math.round((b - a) * 100); }); }
+      $('#lienzo').style.opacity = 1 - .72 * tramo(p, .42, .5) * (1 - tramo(p, .64, .74)); ver(pie, 1 - tramo(p, .05, .16), -80 * tramo(p, .05, .18)); ver(f1, tramo(p, .46, .51) * (1 - tramo(p, .62, .67)), 0); ver(f2, tramo(p, .86, .93), 0); }
     else if (medio < geo.galeria.t + vh * .5) { m.o.densidad = DB; D.zoom = 1; const i = Math.min(DEST.length - 1, Math.floor(P('indice') * DEST.length * .9999)), f = DEST[i]; poner('i-' + f.id, f, .75); D.x = movil ? 0 : (K3RN.ESCENAS[f.escena].tipo === 'modelo' ? .30 : 0);
       if (i !== activo) { activo = i; items.forEach((li, j) => li.classList.toggle('va', j === i)); $('#ficha-dato').textContent = `${F.indexOf(f) + 1} de ${F.length}: ${K3RN.ESCENAS[f.escena].nombre}`; $('#ficha-link').href = estudio(f); for (const j of [i + 1, i + 2]) DEST[j] && m.programa(DEST[j].escena); }
       const al = items[0].offsetHeight; lista.style.transform = `translateY(${-(P('indice') * (DEST.length - 1) + .5) * al}px)`; }
