@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -20,6 +20,9 @@ static class Win {
   [DllImport("user32.dll")] public static extern int MapWindowPoints(IntPtr a, IntPtr b, ref RECT r, int n);
   [DllImport("user32.dll")] public static extern bool EnumWindows(Enum e, IntPtr l);
   [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool si);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -38,13 +41,25 @@ static class Win {
 // Una pantalla: la clave es la ruta del dispositivo, no "DISPLAY1" ni "principal", que cambian de un arranque a otro.
 class Pantalla { public string Id, Nombre; public Screen S; }
 
+// Al colgar una ventana del escritorio, Windows une la entrada de ese hilo con la del Explorador. Con los fondos en el hilo de la
+// interfaz, cada vez que K3rn estaba ocupado el escritorio no tomaba los clics en ningun monitor (24/12/2026: 4 s trabado = 4 s sin
+// escritorio). Por eso viven en un hilo aparte, que solo atiende mensajes y nunca espera a nadie.
+static class Escritorio {
+  static SynchronizationContext ctx;
+  public static void Hacer(Action a) {
+    if (ctx == null) { ManualResetEvent listo = new ManualResetEvent(false); Thread h = new Thread(() => { WindowsFormsSynchronizationContext.AutoInstall = false; WindowsFormsSynchronizationContext c = new WindowsFormsSynchronizationContext(); SynchronizationContext.SetSynchronizationContext(c); ctx = c; listo.Set(); Application.Run(); }); h.SetApartmentState(ApartmentState.STA); h.IsBackground = true; h.Name = "escritorio"; h.Start(); listo.WaitOne(); }
+    Exception mal = null; ctx.Send(delegate { try { a(); } catch (Exception e) { mal = e; } }, null); if (mal != null) throw mal; }
+}
+
 class Fondo : NativeWindow {
   public Pantalla P; public Lienzo L; public CoreWebView2Controller Ctrl; bool? tapado; bool dormido, cargado; int intentos; System.Windows.Forms.Timer reintento;
-  public Fondo(Pantalla p, IntPtr padre, IntPtr iconos) {
+  public Fondo(Pantalla p, IntPtr padre, IntPtr iconos, bool nativo) {
     P = p; Rectangle b = p.S.Bounds; Win.RECT r = new Win.RECT { L = b.Left, T = b.Top, R = b.Right, B = b.Bottom }; Win.MapWindowPoints(IntPtr.Zero, padre, ref r, 2);
     // Capa opaca (WS_EX_LAYERED): desde Windows 11 24H2 Progman no tiene superficie propia y una hija comun no se dibuja.
-    CreateHandle(new CreateParams { Caption = "K3rn fondo", Parent = padre, X = r.L, Y = r.T, Width = b.Width, Height = b.Height, Style = unchecked((int)0x56000000), ExStyle = 0x08080000 });
+    CreateHandle(new CreateParams { Caption = "K3rn fondo", Parent = padre, X = r.L, Y = r.T, Width = b.Width, Height = b.Height, Style = unchecked((int)(nativo ? 0x5E000000 : 0x56000000)), ExStyle = 0x08080000 });
     Win.SetLayeredWindowAttributes(Handle, 0, 255, 2); Win.SetWindowPos(Handle, iconos, 0, 0, 0, 0, 0x13); // justo debajo de los iconos
+    // Deshabilitada (WS_DISABLED), como la del propio Windows: no recibe clics ni foco. Y se suelta la entrada compartida.
+    if (nativo) Win.AttachThreadInput(Win.GetCurrentThreadId(), Win.GetWindowThreadProcessId(padre, IntPtr.Zero), false);
   }
   public Fondo(Pantalla p) { // protector de pantalla: ventana suelta, por encima de todo
     P = p; Rectangle b = p.S.Bounds; CreateHandle(new CreateParams { Caption = "K3rn protector", X = b.X, Y = b.Y, Width = b.Width, Height = b.Height, Style = unchecked((int)0x92000000), ExStyle = 0x8 });
@@ -175,7 +190,8 @@ static class K3rn {
 
   static void LeerMotor() { Cfg.Datos = Json.Deserialize<Dic>(File.ReadAllText(Path.Combine(Dir, "ui", "motor", "datos.json"))); }
   // Arranca el motor nativo en todas las ventanas. Si la placa no puede, se anota y la app se reabre con WebView2.
-  static bool Nativo() { if (Config.Si("web", false) || Environment.GetEnvironmentVariable("K3RN_WEB") == "1") return false; try { LeerMotor(); } catch (Exception e) { Log("motor: " + e.Message); return false; }
+  static bool Puede() { if (Config.Si("web", false) || Environment.GetEnvironmentVariable("K3RN_WEB") == "1") return false; try { LeerMotor(); return true; } catch (Exception e) { Log("motor: " + e.Message); return false; } }
+  static bool Nativo() { if (!Puede()) return false;
     Pinta = new Pintor { Fps = Fps }; Pinta.Fallo = e => hilo.Post(delegate { if (Saliendo) return; Log("motor nativo: " + e.Message); if (!e.Message.StartsWith("la placa")) { Config.Sub("ajustes")["web"] = true; Config.Guardar(); } if (enProtector) Application.Exit(); else Reiniciar(); }, null);
     foreach (Fondo f in fondos) f.L = Pinta.Agregar(f.Handle, f.P.S.Bounds.Width, f.P.S.Bounds.Height); foreach (Fondo f in fondos) f.Mandar(); Pinta.Andar(); return true; }
   static bool enProtector; static int Fps { get { return Math.Min(240, Math.Max(10, Config.Num("fps", 30))); } }
@@ -209,7 +225,7 @@ static class K3rn {
       case "poner": { string id = m["pantalla"] as string; foreach (Pantalla p in pantallas) if (id == "*" || p.Id == id) Config.Sub("fondos")[p.Id] = m["fondo"]; foreach (Fondo f in fondos) if (id == "*" || f.P.Id == id) f.Mandar(); Config.Guardar(); break; }
       case "mios": Config.D["mios"] = m["lista"]; Config.Guardar(); break;
       case "ajustes": Ajustar((Dic)m["a"]); v.Enviar(Estado()); break;
-      case "bloqueo": { string e = Bloqueo(Convert.FromBase64String((string)m["png"])); v.Enviar(new Dic { { "t", "aviso" }, { "texto", e } }); break; }
+      case "bloqueo": { byte[] png = Convert.FromBase64String((string)m["png"]); Task.Run(() => Decir(new Dic { { "t", "aviso" }, { "texto", Bloqueo(png) } })); break; } // tarda unos segundos: aparte, para no congelar la ventana
       case "buscar": Novedad.Buscar(); break;
       case "actualizar": Novedad.Instalar(); break;
       case "salir": Salir(); break;
@@ -237,7 +253,7 @@ static class K3rn {
     armando = true; try { IntPtr prog, x; while ((prog = Win.FindWindow("Progman", null)) == IntPtr.Zero) await Task.Delay(500); // al iniciar sesion puede arrancar antes que el escritorio
       Win.SendMessageTimeout(prog, 0x052C, (IntPtr)0xD, (IntPtr)1, 0, 1000, out x); await Task.Delay(400); IntPtr padre = prog, iconos = Win.FindWindowEx(prog, IntPtr.Zero, "SHELLDLL_DefView", null), papel = Win.FindWindowEx(prog, IntPtr.Zero, "WorkerW", null);
       if (iconos == IntPtr.Zero || papel == IntPtr.Zero) { IntPtr h0 = IntPtr.Zero; Win.EnumWindows((h, l) => { if (Win.FindWindowEx(h, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero) h0 = Win.FindWindowEx(IntPtr.Zero, h, "WorkerW", null); return true; }, IntPtr.Zero); if (h0 != IntPtr.Zero) { padre = h0; iconos = IntPtr.Zero; } } // Windows anterior a 24H2
-      firma = Firma(); foreach (Pantalla p in pantallas) fondos.Add(new Fondo(p, padre, iconos)); if (padre == prog && papel != IntPtr.Zero) Win.SetWindowPos(papel, (IntPtr)1, 0, 0, 0, 0, 0x13); if (!Nativo()) { CoreWebView2Environment env = await Nucleo.Entorno(false); foreach (Fondo f in fondos.ToArray()) await f.Abrir(env); }
+      firma = Firma(); bool nat = Puede(); Action crear = () => { foreach (Pantalla p in pantallas) fondos.Add(new Fondo(p, padre, iconos, nat)); }; if (nat) Escritorio.Hacer(crear); else crear(); if (padre == prog && papel != IntPtr.Zero) Win.SetWindowPos(papel, (IntPtr)1, 0, 0, 0, 0, 0x13); if (!nat || !Nativo()) { CoreWebView2Environment env = await Nucleo.Entorno(false); foreach (Fondo f in fondos.ToArray()) await f.Abrir(env); }
     } catch (Exception e) { Log("armar: " + e); } armando = false; }
 
   static void Revisar() {
