@@ -18,6 +18,18 @@ jobs:
           for i in $(seq 1 300); do sleep 0.3; [ -f prueba/resultado.txt ] && break
             for p in prueba/*.pide; do [ -e "$p" ] || continue; n=$(basename "$p" .pide); if [ "$n" = raton ]; then ./raton; else screencapture -x "prueba/$n.png"; fi; rm "$p"; done; done
           cat prueba/k3rn.log || true; cat prueba/resultado.txt; ! grep -q FALLA prueba/resultado.txt
+      - name: Bloqueo de macOS e instalacion por Terminal
+        run: |
+          spctl --status || true; pkill -x K3rn || true; sleep 1; rm -rf /Applications/K3rn.app
+          hdiutil attach -quiet -nobrowse build/mac/K3rn.dmg; cp -R /Volumes/K3rn/K3rn.app /Applications/; hdiutil detach -quiet /Volumes/K3rn
+          # Como si la hubiera bajado Safari: con la marca de internet macOS tiene que frenarla.
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;$(uuidgen)" /Applications/K3rn.app
+          (open /Applications/K3rn.app || true) & sleep 8; screencapture -x prueba/bloqueo.png; spctl -a -vv /Applications/K3rn.app 2>&1 || true
+          echo "PRUEBA con marca de internet, corriendo: $(pgrep -x K3rn | wc -l)"
+          killall CoreServicesUIAgent 2>/dev/null || true; pkill -x K3rn || true; sleep 1
+          K3RN_DMG="file://$PWD/build/mac/K3rn.dmg" bash < web/mac.sh; sleep 6; screencapture -x prueba/terminal.png
+          xattr -p com.apple.quarantine /Applications/K3rn.app 2>/dev/null && echo "PRUEBA quedo la marca" || echo "PRUEBA sin marca de internet"
+          pgrep -x K3rn >/dev/null && echo "PRUEBA por Terminal: abre" || { echo "FALLA por Terminal"; exit 1; }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: mac, path: "build/mac/K3rn.dmg\nprueba" }

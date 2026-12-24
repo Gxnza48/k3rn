@@ -57,3 +57,6 @@ footer{background:#000;padding:30px var(--m) 40px;display:flex;flex-wrap:wrap;ga
 
 @media(min-width:1100px){.mesa{flex-wrap:nowrap}.mesa .boton{white-space:nowrap;flex:none}.mesa input[type=text]{width:min(300px,20vw)}.mesa input[type=range]{width:min(200px,12vw)}}
 .bajar #otro{padding:0 24px;font-size:17px;margin-left:8px}
+
+.enlace{border:0;background:none;padding:0;color:var(--tinta);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
+#pasos-mac{width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;overflow-y:auto;padding:32px;border:1px solid #4a4844;border-radius:10px;background:#11110f;color:var(--tinta)}#pasos-mac::backdrop{background:rgba(0,0,0,.75)}#pasos-mac h2{font-size:32px;line-height:1.05;margin:0 0 14px}#pasos-mac h3{font-size:20px;margin:26px 0 8px}#pasos-mac p,#pasos-mac li{color:#d5d1c8;font-size:16px;line-height:1.5}#pasos-mac b{color:var(--tinta)}#pasos-mac ol{margin:14px 0 0;padding-left:22px;list-style:decimal}#pasos-mac li{margin:8px 0;padding-left:4px}#pasos-mac .orden{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 24px}#pasos-mac code{flex:1 1 300px;min-width:0;padding:14px;border:1px solid #4a4844;border-radius:6px;background:#000;font:400 14px/1.5 var(--fm);overflow-wrap:anywhere;user-select:all}

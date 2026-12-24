@@ -8,3 +8,4 @@
 *.sh text eol=lf
 *.dmg binary
 *.png binary
+mac/** text eol=lf

@@ -68,3 +68,7 @@ muro.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') mirar
 if (matchMedia('(hover: none)').matches) { const io = new IntersectionObserver(v => { for (const x of v) if (x.isIntersecting) mirar(x.target); }, { rootMargin: '-46% 0px -46% 0px' }); $$('#muro a').forEach(a => io.observe(a)); }
 window.__k = { get m() { return m; }, geo };
 })();
+
+// macOS bloquea la primera apertura sin explicar como seguir: los pasos aparecen junto con la descarga.
+{ const d = document.querySelector('#pasos-mac'), abre = () => d.showModal(); document.querySelectorAll('a[href$="K3rn.dmg"]').forEach(a => a.addEventListener('click', () => setTimeout(abre, 400))); document.querySelector('#ver-pasos').onclick = abre; document.querySelector('#pm-cerrar').onclick = () => d.close();
+  document.querySelector('#pm-copiar').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(document.querySelector('#pm-orden').textContent); b.textContent = 'Copiado'; } catch { getSelection().selectAllChildren(document.querySelector('#pm-orden')); b.textContent = 'Cópialo a mano'; } setTimeout(() => { b.textContent = 'Copiar'; }, 2500); }; }
