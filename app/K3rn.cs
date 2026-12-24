@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.5.1.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -20,6 +20,13 @@ static class Win {
   [DllImport("user32.dll")] public static extern int MapWindowPoints(IntPtr a, IntPtr b, ref RECT r, int n);
   [DllImport("user32.dll")] public static extern bool EnumWindows(Enum e, IntPtr l);
   [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] struct MONITOR { public int cb; public RECT Todo, Trabajo; public int Flags; }
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref RECT r, int f);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr h, ref MONITOR m);
+  // Area libre de una pantalla, preguntada en el momento. Screen.WorkingArea guarda la referencia al monitor, y cuando Windows la renueva
+  // devuelve 0x0: ahi cualquier ventana maximizada en la pantalla de al lado "tapaba" a esta y se congelaban las dos (24/12/2026).
+  public static Rectangle Trabajo(Rectangle b) { RECT r = new RECT { L = b.Left, T = b.Top, R = b.Right, B = b.Bottom }; MONITOR m = new MONITOR(); m.cb = Marshal.SizeOf(m); if (!GetMonitorInfo(MonitorFromRect(ref r, 2), ref m)) return b;
+    Rectangle t = Rectangle.Intersect(b, Rectangle.FromLTRB(m.Trabajo.L, m.Trabajo.T, m.Trabajo.R, m.Trabajo.B)); return t.Width < 50 || t.Height < 50 ? b : t; }
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool si);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
@@ -131,7 +138,7 @@ class Ventana : Form {
   CoreWebView2Controller ctrl; bool lista; readonly Queue<string> cola = new Queue<string>();
   public Ventana() {
     Text = "K3rn"; Icon = K3rn.Icono; BackColor = Color.Black; StartPosition = FormStartPosition.CenterScreen; AutoScaleMode = AutoScaleMode.None; float e = 1; try { e = Win.GetDpiForWindow(Handle) / 96f; } catch { }
-    Rectangle z = Screen.PrimaryScreen.WorkingArea; Size = new Size(Math.Min((int)(1220 * e), z.Width - 40), Math.Min((int)(800 * e), z.Height - 40)); MinimumSize = new Size((int)(760 * e), (int)(520 * e)); int si = 1; try { Win.DwmSetWindowAttribute(Handle, 20, ref si, 4); } catch { }
+    Rectangle z = Win.Trabajo(Screen.PrimaryScreen.Bounds); Size = new Size(Math.Min((int)(1220 * e), z.Width - 40), Math.Min((int)(800 * e), z.Height - 40)); MinimumSize = new Size((int)(760 * e), (int)(520 * e)); int si = 1; try { Win.DwmSetWindowAttribute(Handle, 20, ref si, 4); } catch { }
     Resize += delegate { Ajustar(); }; Move += delegate { if (ctrl != null) ctrl.NotifyParentWindowPositionChanged(); }; FormClosed += delegate { if (ctrl != null) { ctrl.Close(); ctrl = null; } K3rn.CerroVentana(); };
   }
   void Ajustar() { if (ctrl == null) return; ctrl.IsVisible = WindowState != FormWindowState.Minimized; ctrl.Bounds = ClientRectangle; }
@@ -268,7 +275,7 @@ static class K3rn {
     // Nunca se rearma en medio de una partida: los juegos con resolucion estirada la cambian al entrar y la devuelven al salir.
     if (!juego && !bloqueada && !prot) { if (firma != Firma()) { Reiniciar(); return; } foreach (Fondo f in fondos) if (!Win.IsWindow(f.Handle)) { Reiniciar(); return; } }
     bool todo = manual || bloqueada || prot || (juego && Config.Si("juego", true)) || (Config.Si("bateria", false) && SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline);
-    foreach (Fondo f in fondos) { Rectangle z = f.P.S.WorkingArea; z.Inflate(-2, -2); bool t = false; foreach (Rectangle r in tapan) if (r.Contains(z)) t = true; f.Dormir(juego && t); f.Pausa(t || todo); } }
+    foreach (Fondo f in fondos) { Rectangle z = Win.Trabajo(f.P.S.Bounds); z.Inflate(-2, -2); bool t = false; foreach (Rectangle r in tapan) if (r.Contains(z)) t = true; f.Dormir(juego && t); f.Pausa(t || todo); } }
 
   static async void MostrarProtector() { try { enProtector = true; Cursor.Hide(); foreach (Pantalla p in Pantallas.Lista()) fondos.Add(new Fondo(p)); if (Nativo()) return;
       // Carpeta de datos aparte: con contrasena, Windows lo corre en otro escritorio y no puede compartir el navegador del fondo.
