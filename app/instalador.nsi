@@ -6,7 +6,9 @@ Name "K3rn"
 OutFile "..\web\descargas\K3rn-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\K3rn"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+; El 24/12/2026 Defender borro la primera descarga como Trojan:Win32/Wacatac.H!ml. Era un falso positivo por la
+; combinacion de compresion solida, nsExec (ejecucion oculta) y System::Call. No volver a meterlos: cuestan 80 KB.
+SetCompressor zlib
 ManifestDPIAware true
 VIProductVersion "1.0.0.0"
 VIAddVersionKey "ProductName" "K3rn"
@@ -22,7 +24,7 @@ VIAddVersionKey "LegalCopyright" "K3rn"
 Section
   ; Si ya estaba instalado, se le pide que cierre para poder reemplazar los archivos.
   IfFileExists "$INSTDIR\K3rn.exe" 0 +3
-    nsExec::Exec '"$INSTDIR\K3rn.exe" --cerrar'
+    ExecWait '"$INSTDIR\K3rn.exe" --cerrar'
     Sleep 1800
   SetOutPath "$INSTDIR"
   File "..\build\K3rn.exe" "..\build\K3rn.scr" "..\build\Microsoft.Web.WebView2.Core.dll" "..\build\WebView2Loader.dll"
@@ -49,7 +51,6 @@ Section
   WriteRegDWORD HKCU "${CLAVE}" "EstimatedSize" 1700
   WriteRegDWORD HKCU "${CLAVE}" "NoModify" 1
   WriteRegDWORD HKCU "${CLAVE}" "NoRepair" 1
-  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 Function .onInstSuccess
   IfSilent +2

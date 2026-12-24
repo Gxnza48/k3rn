@@ -12,4 +12,7 @@ Copy-Item "$lib\*.dll" $b; Copy-Item "$r\app\ui\*" "$b\ui" -Recurse; Copy-Item "
 if ($LASTEXITCODE) { throw 'no compilo' }; Copy-Item "$b\K3rn.exe" "$b\K3rn.scr"
 $n = @("$env:LOCALAPPDATA\tauri\NSIS\makensis.exe", "${env:ProgramFiles(x86)}\NSIS\makensis.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1; if (-not $n) { throw 'falta NSIS' }
 Push-Location "$r\app"; & $n /V2 /INPUTCHARSET UTF8 instalador.nsi; $c = $LASTEXITCODE; Pop-Location; if ($c) { throw 'fallo el instalador' }
+# Se escanea antes de publicar: si Defender lo marca, el visitante no llega a descargarlo.
+$m = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName; if (-not $m) { $m = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
+$s = & $m -Scan -ScanType 3 -File "$r\web\descargas\K3rn-Setup.exe" -DisableRemediation | Out-String; if ($s -notmatch 'found no threats') { throw "Defender no lo dio por limpio: $s" }; 'Defender: limpio'
 '{0:N2} MB' -f ((Get-Item "$r\web\descargas\K3rn-Setup.exe").Length / 1MB)
