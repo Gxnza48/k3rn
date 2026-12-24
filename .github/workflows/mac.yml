@@ -25,7 +25,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Set CFBundleShortVersionString 1.0.0' $A/Contents/Info.plist; codesign --force -s - $A
           for c in mala buena; do mkdir -p sitio-$c/descargas prueba/act-$c; cp build/mac/K3rn.dmg sitio-$c/descargas/; done
           echo "{\"mac\":{\"version\":\"$V\",\"sha256\":\"$H\"}}" > sitio-buena/version.json; echo "{\"mac\":{\"version\":\"$V\",\"sha256\":\"${H//[0-9]/0}\"}}" > sitio-mala/version.json
-          for c in mala buena; do open --env K3RN_PRUEBA="$PWD/prueba/act-$c" --env K3RN_ACTUALIZAR="file://$PWD/sitio-$c/" $A; for i in $(seq 1 50); do sleep 0.5; [ -f prueba/act-$c/no-actualizo.txt ] && break; [ $c = buena ] && [ "$(ver)" = "$V" ] && break; done; sleep 5; cat prueba/act-$c/k3rn.log; echo "PRUEBA $c: version $(ver), corriendo $(pgrep -x K3rn | wc -l)"
+          for c in mala buena; do open --env K3RN_PRUEBA="$PWD/prueba/act-$c" --env K3RN_ACTUALIZAR="file://$PWD/sitio-$c/" $A; for i in $(seq 1 50); do sleep 0.5; [ -f prueba/act-$c/no-actualizo.txt ] && break; [ $c = buena ] && [ "$(ver)" = "$V" ] && pgrep -x K3rn >/dev/null && break; done; sleep 5; cat prueba/act-$c/k3rn.log; echo "PRUEBA $c: version $(ver), corriendo $(pgrep -x K3rn | wc -l)"
             if [ $c = mala ]; then [ "$(ver)" = 1.0.0 ] || { echo "FALLA instalo con huella mala"; exit 1; }; else [ "$(ver)" = "$V" ] && pgrep -x K3rn >/dev/null || { echo "FALLA no actualizo"; exit 1; }; codesign --verify --strict $A; screencapture -x prueba/actualizada.png; fi; done
       - name: Bloqueo de macOS e instalacion por Terminal
         run: |

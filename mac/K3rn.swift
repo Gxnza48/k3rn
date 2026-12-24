@@ -255,7 +255,8 @@ enum Novedad {
         } catch { try? fm.removeItem(at: t); throw error }
         // Reabre recien cuando esta copia termino: antes, macOS solo la traeria al frente.
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.environment = ["PATH": "/usr/bin:/bin"]
-        p.arguments = ["-c", "while kill -0 $1 2>/dev/null; do sleep 0.2; done; rm -rf \"$3\"; open \"$2\"", "sh", "\(ProcessInfo.processInfo.processIdentifier)", app.path, t.path]; try p.run(); NSApp.terminate(nil)
+        // Se insiste hasta verla abierta: recien cerrada, macOS a veces cree que sigue corriendo y "open" se pierde (prueba del 24/12/2026).
+        p.arguments = ["-c", "while kill -0 $1 2>/dev/null; do sleep 0.2; done; rm -rf \"$3\"; for i in 1 2 3 4 5 6 7 8; do open \"$2\"; sleep 1.5; pgrep -x K3rn >/dev/null && break; done", "sh", "\(ProcessInfo.processInfo.processIdentifier)", app.path, t.path]; try p.run(); NSApp.terminate(nil)
     }
 }
 
