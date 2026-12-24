@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -147,7 +147,7 @@ static class K3rn {
     bool mio; mutex = new Mutex(false, "K3rn_unico"); try { mio = mutex.WaitOne(modo == "--reinicio" ? 8000 : 0); } catch (AbandonedMutexException) { mio = true; }
     if (!mio) { Win.AllowSetForegroundWindow(-1); Avisar(modo == "--inicio" ? "" : "abrir " + a); return; }
     try { CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch { if (MessageBox.Show("K3rn necesita Microsoft Edge WebView2, que en este equipo no esta instalado. ¿Abrir la pagina oficial de Microsoft para descargarlo?", "K3rn", MessageBoxButtons.YesNo) == DialogResult.Yes) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703"); return; }
-    try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
+    // La prioridad baja va solo en el hilo que dibuja los fondos: en el proceso entero la heredaba la ventana y se sentia pesada.
     Bandeja(); Escuchar(); SystemEvents.SessionSwitch += (o, e) => { if (e.Reason == SessionSwitchReason.SessionLock) bloqueada = true; else if (e.Reason == SessionSwitchReason.SessionUnlock) bloqueada = false; };
     System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = 1000 }; t.Tick += delegate { Revisar(); }; t.Start(); pantallas = Pantallas.Lista(); Armar();
     if (modo != "--inicio" && !(modo == "--reinicio" && args.Length < 2)) Abrir(modo == "--reinicio" ? "" : a); Application.Run(); Cerrar();

@@ -36,11 +36,11 @@ extension NSScreen {
 // Sirve los archivos de la app con un origen propio: con file:// WebKit no deja aplicar la politica de seguridad de las paginas.
 final class Archivos: NSObject, WKURLSchemeHandler {
     let raiz = Bundle.main.resourceURL!.appendingPathComponent("ui").standardizedFileURL
-    let tipos = ["html": "text/html", "js": "text/javascript", "css": "text/css", "json": "application/json", "woff2": "font/woff2", "svg": "image/svg+xml"]
+    let tipos = ["html": "text/html", "js": "text/javascript", "css": "text/css", "json": "application/json", "woff2": "font/woff2", "svg": "image/svg+xml", "webp": "image/webp"]
     func webView(_ w: WKWebView, start t: WKURLSchemeTask) {
         let u = t.request.url!, f = raiz.appendingPathComponent(u.path).standardizedFileURL
         guard f.path.hasPrefix(raiz.path + "/"), let d = try? Data(contentsOf: f) else { t.didFailWithError(URLError(.fileDoesNotExist)); return }
-        t.didReceive(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": (tipos[f.pathExtension] ?? "application/octet-stream") + (f.pathExtension == "woff2" ? "" : "; charset=utf-8"), "Content-Length": "\(d.count)"])!)
+        t.didReceive(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": (tipos[f.pathExtension] ?? "application/octet-stream") + (["woff2", "webp"].contains(f.pathExtension) ? "" : "; charset=utf-8"), "Content-Length": "\(d.count)"])!)
         t.didReceive(d); t.didFinish()
     }
     func webView(_ w: WKWebView, stop t: WKURLSchemeTask) {}
@@ -220,6 +220,8 @@ enum Prueba {
         ve("tamano", true, await js(f, "return [innerWidth,innerHeight,devicePixelRatio,document.querySelector('canvas').width].join(' ')")); let u = a.vista!; for _ in 0..<40 { if await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "40" { break }; await espera(0.5) }
         ve("miniaturas", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "40", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length"))
         ve("pantallas", await js(u, "return document.querySelector('#pantallas').innerText.length") != "0", await js(u, "return document.querySelector('#pantallas').innerText.replace(/\\n/g,' ')")); await foto(u, "app"); await pedir("con-ventana")
+        let sc = await js(u, "const l=document.querySelector('.lado'), p=document.getElementById('panel'); l.scrollTop=300; p.scrollTop=300; const r=l.scrollTop+' '+p.scrollTop+' '+(l.clientHeight<innerHeight); l.scrollTop=0; p.scrollTop=0; return r"); ve("scroll", sc == "300 300 true", sc)
+        _ = await js(u, "document.querySelector('.carta[data-id=donut]').dispatchEvent(new PointerEvent('pointerenter',{pointerType:'mouse'})); return 1"); await espera(1.5); let h0 = Int(await js(u, "return K3RN_HOVER.cuadros")) ?? 0; await espera(1); let h1 = Int(await js(u, "return K3RN_HOVER.cuadros")) ?? 0; ve("hover anima", h1 - h0 > 15, "\(h1 - h0) fps"); _ = await js(u, "document.querySelector('.carta[data-id=donut]').dispatchEvent(new PointerEvent('pointerleave')); return 1")
         _ = await js(u, "document.querySelector('.carta[data-id=memento]>button').click(); return 1"); await espera(1); ve("elegir", "\(Config.fondo(a.fondos[0].pantalla))".contains("memento"))
         _ = await js(u, "document.getElementById('guardar').click(); return 1"); await espera(0.5); ve("guardar en Mios", (Config.d["mios"] as? [Any])?.count == 1)
         let cod = await js(u, "return K3RN.codificar({...K3RN_FONDOS[5],nombre:'Desde la web'})"); NSWorkspace.shared.open(URL(string: "k3rn://fondo/" + cod)!); await espera(3); ve("enlace k3rn://", await js(u, "return document.getElementById('llega').hidden") == "0", await js(u, "return document.getElementById('llega-t').textContent")); _ = await js(u, "document.getElementById('llega-no').click(); return 1")
