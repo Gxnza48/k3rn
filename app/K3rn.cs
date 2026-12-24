@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }

@@ -12,13 +12,13 @@ RequestExecutionLevel user
 ; combinacion de compresion solida, nsExec (ejecucion oculta) y System::Call. No volver a meterlos: cuestan 80 KB.
 SetCompressor zlib
 ManifestDPIAware true
-VIProductVersion "1.3.0.0"
+VIProductVersion "1.4.0.0"
 VIAddVersionKey "ProductName" "K3rn"
 VIAddVersionKey "FileDescription" "Instalador de K3rn"
-VIAddVersionKey "FileVersion" "1.3.0"
+VIAddVersionKey "FileVersion" "1.4.0"
 VIAddVersionKey "LegalCopyright" "K3rn"
-!define MUI_ICON "k3rn.ico"
-!define MUI_UNICON "k3rn.ico"
+!define MUI_ICON "instalador.ico"
+!define MUI_UNICON "instalador.ico"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -43,7 +43,9 @@ Section
     FileClose $0
   copiar:
   SetOutPath "$INSTDIR"
-  File "..\build\K3rn.exe" "..\build\K3rn.scr" "..\build\Microsoft.Web.WebView2.Core.dll" "..\build\WebView2Loader.dll"
+  File "..\build\K3rn.exe" "..\build\Microsoft.Web.WebView2.Core.dll" "..\build\WebView2Loader.dll"
+  ; El protector es el mismo programa con otro nombre: se copia aca en vez de venir dos veces en la descarga.
+  CopyFiles /SILENT "$INSTDIR\K3rn.exe" "$INSTDIR\K3rn.scr"
   RMDir /r "$INSTDIR\ui"
   SetOutPath "$INSTDIR\ui"
   File /r "..\build\ui\*.*"
@@ -61,7 +63,7 @@ Section
   WriteRegStr HKCU "Software\Classes\K3rn.Fondo\DefaultIcon" "" "$INSTDIR\K3rn.exe,0"
   WriteRegStr HKCU "Software\Classes\K3rn.Fondo\shell\open\command" "" '"$INSTDIR\K3rn.exe" "%1"'
   WriteRegStr HKCU "${CLAVE}" "DisplayName" "K3rn"
-  WriteRegStr HKCU "${CLAVE}" "DisplayVersion" "1.3.0"
+  WriteRegStr HKCU "${CLAVE}" "DisplayVersion" "1.4.0"
   WriteRegStr HKCU "${CLAVE}" "Publisher" "K3rn"
   WriteRegStr HKCU "${CLAVE}" "DisplayIcon" "$INSTDIR\K3rn.exe"
   WriteRegStr HKCU "${CLAVE}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'

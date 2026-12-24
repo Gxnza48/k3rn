@@ -7,6 +7,17 @@ const M = (nombre, glsl, lim = [.72, .46], paso = .9) => ({ tipo: 'modelo', nomb
 const C = (nombre, glsl) => ({ tipo: 'campo', nombre, glsl });
 const GIRO = 'mat2 GR; void preparar(){ GR=rot(uTg); }\n';
 
+// Una mano vista de dorso. dedos: cuales van estirados (indice, medio, anular, menique); abre: separacion entre los estirados.
+const MANO = (dedos, abre = 0) => `
+mat2 GR,G2; void preparar(){ GR=rot(.85*sin(uTg)); G2=rot(.07*sin(uTg*2.)); }
+float cap(vec3 p,vec3 a,vec3 b,float r){ vec3 q=p-a,d=b-a; return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.))-r; }
+float mapa(vec3 p){ p.xz*=GR; p.xy*=G2; p.y-=.08;
+  float d=caja(p-vec3(.0,-.42,.02),vec3(.33,.30,.06))-.14; d=smin(d,cap(p,vec3(.02,-.80,.02),vec3(.02,-1.30,.02),.29),.18);
+  ${dedos.map((si, i) => { const x = -.36 + .24 * i, y = [-.02, .03, 0, -.08][i], l = [.94, 1.06, .98, .80][i], v = si ? (i - .5) * abre * 2 : 0, n = z => z.toFixed(3); return si
+    ? `d=smin(d,min(cap(p,vec3(${n(x)},${n(y - .1)},-.02),vec3(${n(x + v * .5)},${n(y + l * .52)},-.05),.142),cap(p,vec3(${n(x + v * .5)},${n(y + l * .52)},-.05),vec3(${n(x + v)},${n(y + l)},.0),.128)),.035);`
+    : `d=smin(d,min(cap(p,vec3(${n(x)},${n(y - .12)},-.05),vec3(${n(x)},${n(y + .13)},.0),.128),cap(p,vec3(${n(x)},${n(y + .13)},.0),vec3(${n(x)},${n(y - .10)},.27),.12)),.03);`; }).join('\n  ')}
+  d=smin(d,min(cap(p,vec3(-.34,-.62,.04),vec3(-.60,-.30,.10),.135),cap(p,vec3(-.60,-.30,.10),vec3(-.40,-.02,.30),.12)),.06); return d; }`;
+
 g.K3RN_ESCENAS = {
 etiqueta: M('Etiqueta </>', `
 mat2 G0,G1,G2,M1;
@@ -129,6 +140,70 @@ float mapa(vec3 p){ p.xz*=GR; vec2 q=clamp(p.xy,-uTextoTam*.985,uTextoTam*.985);
   float d=textureLod(uTexto,q/uTextoTam*.5+.5,0.).r+length(p.xy-q); return extruir(d,p.z,.13); }`, [.95, .40], .8),
 
 // La textura trae la distancia al borde en r y el color de la imagen en gba. El grosor crece hacia adentro, como un globo.
+mano: M('Mano: dedo', MANO([0, 1, 0, 0])),
+cuernos: M('Mano: rock', MANO([1, 0, 0, 1])),
+paz: M('Mano: paz', MANO([1, 1, 0, 0], .15)),
+
+corazon: M('Corazón', `
+mat2 GR; float BOM; void preparar(){ GR=rot(.7*sin(uTg)); float x=fract(uT*.85); BOM=1.+.09*exp(-pow((x-.12)*13.,2.))+.055*exp(-pow((x-.34)*13.,2.)); }
+float cora(vec2 p){ p.x=abs(p.x); if(p.y+p.x>1.) return length(p-vec2(.25,.75))-.35355; vec2 a=p-vec2(0,1),b=p-.5*max(p.x+p.y,0.); return sqrt(min(dot(a,a),dot(b,b)))*sign(p.x-p.y); }
+float mapa(vec3 p){ p/=BOM; p.xz*=GR; float d=cora(p.xy/1.95+vec2(0,.56))*1.95,k=clamp(-d/.62,0.,1.);
+  return extruir(d,p.z,.03+.50*sqrt(k*(2.-k))); }`, [.46, .46], .5),
+
+ojo: M('Ojo', `
+mat2 LX,LY,GR; float AB; void preparar(){ GR=rot(.35*sin(uTg)); float k=floor(uT*.7),f=smoothstep(0.,.16,fract(uT*.7)); LX=rot(mix(h1(k)-.5,h1(k+1.)-.5,f)*1.1); LY=rot(mix(h1(k+40.)-.5,h1(k+41.)-.5,f)*.6);
+  float b=fract(uT*.23); AB=.62*(1.-smoothstep(0.,.02,b)*(1.-smoothstep(.03,.055,b))); }
+float mapa(vec3 p){ p.xz*=GR; vec3 q=p; q.yz*=LY; q.xz*=LX; float r=length(q.xy),d=length(p)-.92;
+  if(q.z<0.){ d=smax(d,-(abs(r-.50)-.035-max(0.,-q.z-1.1)),.04); d=smax(d,-(r-.20),.05); d=min(d,length(q-vec3(0,0,-.45))-.28); }
+  float par=max(abs(length(p)-1.06)-.07,-(p.z>.35?9.:abs(p.y)-AB*(1.-.55*p.x*p.x)));
+  par=p.z>.35?abs(length(p)-1.06)-.07:max(abs(length(p)-1.06)-.07,AB*(1.-.55*p.x*p.x)-abs(p.y)); return min(d,par); }`, [.46, .46], .6),
+
+mate: M('Mate', `
+mat2 GR,G2; void preparar(){ GR=rot(uTg); G2=rot(-.32); }
+float cap(vec3 p,vec3 a,vec3 b,float r){ vec3 q=p-a,d=b-a; return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.))-r; }
+float mapa(vec3 p){ p.yz*=G2; p.xz*=GR; p.y+=.18; float r=length(p.xz);
+  float d=length((p+vec3(0,.30,0))*vec3(1.,1.08,1.))-.70; d=smin(d,max(r-.44,abs(p.y-.22)-.26),.22);
+  d=smax(d,-max(r-.36,.30-p.y),.03); d=min(d,length(vec2(r-.41,p.y-.50))-.075); d=min(d,length(vec2(r-.36,p.y+.98))-.07);
+  d=min(d,max(r-.36,abs(p.y-.30-.05*ruido(p.xz*14.))-.05));
+  d=min(d,cap(p,vec3(.05,.25,0),vec3(.42,1.16,0),.055)); d=min(d,cap(p,vec3(.42,1.16,0),vec3(.74,1.33,0),.06)); return min(d,length(p-vec3(.31,.89,0))-.10); }`, [.46, .50], .75),
+
+rubik: M('Cubo mágico', `
+mat2 GR,G2,C0,C1,C2; float paso4(float x){ float f=fract(x); return (floor(x)+smoothstep(0.,.55,f))*TAU*.25; }
+void preparar(){ GR=rot(uTg); G2=rot(-.55); float t=uT*.45; C0=rot(paso4(t)); C1=rot(-paso4(t*.5+.3)); C2=rot(paso4(t+.6)); }
+float capa3(vec3 p,mat2 m,float y){ p.y-=y; p.xz*=m; vec2 r=p.xz-.60*clamp(floor(p.xz/.60+.5),-1.,1.); return caja(vec3(r.x,p.y,r.y),vec3(.215))-.05; }
+float mapa(vec3 p){ p.yz*=G2; p.xz*=GR; return min(capa3(p,C0,.60),min(capa3(p,C1,0.),capa3(p,C2,-.60))); }`, [.50, .50], .7),
+
+espada: M('Espada', `
+mat2 GR,G2; void preparar(){ GR=rot(uTg); G2=rot(.62); }
+float mapa(vec3 p){ p.xy*=G2; p.xz*=GR; p.y+=.05; vec3 q=abs(p);
+  float w=.21*clamp((1.45-p.y)*2.2,0.,1.),d=max(dot(q.xz,vec2(.36,.933))-w*.36,max(p.y-1.45,-.42-p.y))-.012; d=max(d,-(length(vec2(p.x,(q.z-.10)*1.))-.035-max(0.,p.y-.75)*-.1));
+  d=min(d,caja(p-vec3(0,-.46+.10*p.x*p.x,0),vec3(.46,.045,.06))-.045); d=min(d,max(length(p.xz)-.075-.014*sin(p.y*52.),abs(p.y+.80)-.32)); return min(d,length(p-vec3(0,-1.20,0))-.15); }`, [.50, .50], .7),
+
+dados: M('Dados', `
+mat2 A0,B0,A1,B1; void preparar(){ A0=rot(uTg); B0=rot(.6+.5*sin(uTg)); A1=rot(-uTg+.8); B1=rot(-.5+.6*sin(uTg+2.)); }
+float pinta6(vec2 q,int n){ float d=9.; vec2 a=abs(q); const float e=.27; if(n==1||n==3||n==5) d=length(q); if(n==2||n==3) d=min(d,min(length(q-e),length(q+e))); if(n>=4) d=min(d,length(a-e)); if(n==6) d=min(d,length(a-vec2(e,0.))); return d; }
+float dado(vec3 p){ vec3 a=abs(p); float d=caja(p,vec3(.42))-.12; if(d>.2) return d; vec2 q; int n; float h;
+  if(a.x>a.y&&a.x>a.z){ q=p.yz; n=p.x>0.?3:4; h=a.x; } else if(a.y>a.z){ q=p.xz; n=p.y>0.?1:6; h=a.y; } else { q=p.xy; n=p.z>0.?2:5; h=a.z; }
+  return smax(d,-(length(vec2(pinta6(q,n),h-.56))-.115),.02); }
+float mapa(vec3 p){ vec3 a=p-vec3(-.72,.16+.12*sin(uT*1.1),0),b=p-vec3(.74,-.18+.12*sin(uT*1.1+2.),.1); a.yz*=B0; a.xz*=A0; b.xy*=B1; b.xz*=A1; return min(dado(a),dado(b)); }`, [.62, .46], .75),
+
+aurora: C('Aurora', `
+void campo(vec2 uv,vec2 cel,inout Salida o){ float v=0.,g=0.; for(int i=0;i<3;i++){ float f=float(i),x=uv.x*(1.3-.2*f)+f*3.7,y0=-.16+.13*f+.16*(ruido(vec2(x*1.6+uT*.07,f*9.+uT*.05))-.5)+.05*sin(x*3.+uT*.3+f); float h=uv.y-y0;
+    float ray=.35+.65*ruido(vec2(x*22.+3.*ruido(vec2(x*3.,uT*.2)),uT*.35+f*5.)),b=smoothstep(-.02,.015,h)*exp(-max(h,0.)*(4.2+2.*f))*ray*(.45+.75*ruido(vec2(x*1.8-uT*.11,f+7.))); v+=b; g+=b*clamp(h*3.2,0.,1.); }
+  float mon=-.33+.10*ruido(vec2(uv.x*3.1,4.))+.04*ruido(vec2(uv.x*11.,8.)); if(uv.y<mon){ o.den=.10*step(.6,h2(cel)); o.luz=.10; o.g=1.; return; }
+  o.den=clamp(v*1.15,0.,1.); o.luz=v*1.5; o.g=clamp(g/max(v,.01)*1.1,0.,1.); if(v<.06&&h2(cel)>.985){ o.den=.3; o.luz=.25+.5*abs(sin(uT+h2(cel)*700.)); o.g=0.; } }`),
+
+laberinto: C('Laberinto', `
+void campo(vec2 uv,vec2 cel,inout Salida o){ vec2 p=uv*7.+vec2(uT*.12,uT*.07),id=floor(p),f=fract(p)-.5; float a=h2(id+.5),k=uT*.16+a*7.,m=step(.5,h1(floor(k)+a*31.)); if(m>.5) f.x=-f.x;
+  vec2 c=f.x+f.y>0.?vec2(.5):vec2(-.5),q=f-c; float d=abs(length(q)-.5),an=atan(q.y,q.x)/TAU*4.; float cam=smoothstep(.17,.06,d),fil=smoothstep(.05,.0,abs(d-.16));
+  float pu=pow(.5+.5*sin(an*3.14159+(id.x+id.y)*1.57-uT*3.),6.); o.den=clamp(cam*(.35+.65*pu)+fil*.12,0.,1.); o.luz=cam*(.40+1.1*pu)+fil*.12; o.g=clamp(.5+.55*sin(p.x*.32+uT*.2)*cos(p.y*.41-uT*.13),0.,1.); }`),
+
+radar: C('Radar', `
+void campo(vec2 uv,vec2 cel,inout Salida o){ float r=length(uv)/.44,a=atan(uv.y,uv.x),px=uCelda.y/uN/.44; if(r>1.06){ return; }
+  float b=fract((a+uT*.95)/TAU),est=pow(1.-b,5.); float an=0.; for(int i=1;i<5;i++) an=max(an,smoothstep(px*.75,0.,abs(r-float(i)*.25))); an=max(an,.7*smoothstep(px*.6,0.,min(abs(uv.x),abs(uv.y))/.44));
+  float ec=0.; for(int i=0;i<7;i++){ float f=float(i),vu=floor((uT*.95+f*.9)/TAU); vec2 q=vec2(h1(f*3.+vu)-.5,h1(f*5.+vu+9.)-.5)*.62; float bb=fract((atan(q.y,q.x)+uT*.95)/TAU); ec=max(ec,smoothstep(.030,.012,length(uv-q))*pow(1.-bb,1.6)); }
+  float v=est*.55*step(r,1.)+an*.38+ec*1.3; o.den=clamp(v,0.,1.); o.luz=v*1.15; o.g=clamp(ec>.1?0.:.25+.6*r-est*.3,0.,1.); }`),
+
 imagen: M('Tu imagen', `
 uniform sampler2D uTexto; uniform vec2 uTextoTam; uniform float uVolumen,uTinte,uGrosor,uRelieve,uContorno,uAngulo,uSatura,uContraste,uAclara,uMovim; mat2 GR,GV,GI; float SUBE;
 void preparar(){ int m=int(uMovim+.5); GR=rot(m==0?.75*sin(uTg):m==1?uTg:m==3?.2*sin(uTg):0.); GV=rot(m==2?uTg:0.); GI=rot(uAngulo*TAU*.5); SUBE=m==3?.13*cos(uTg):0.; }

@@ -36,5 +36,12 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/github",
+      "destination": "https://github.com/Gxnza48/k3rn",
+      "permanent": false
+    }
   ]
 }

@@ -14,8 +14,11 @@ const LETRAS = {
   lineas: { nombre: 'Líneas', rampa: '·-–=≡╪╬', signos: '─│┌┐└┘├┤┬┴┼═║╒╓╔╕╖╗╘╙╚╛╜' },
 };
 const BASE = { v: 1, nombre: 'Sin nombre', escena: 'etiqueta', c: ['#fff573', '#ff9e33', '#ff548f', '#cc9eff'], fondo: '#000000', atras: '#40404a',
-  vel: 1, giro: 1, escala: 1, x: 0, y: 0, inclina: 0, densidad: 14, brillo: .5, letras: 'codigo', capa: 'codigo', capaInt: .5, rayos: 0, glitch: 0, barrido: 1, volumen: .5, tinte: 0, grosor: .1, relieve: 0, contorno: 0, angulo: 0, satura: 1, contraste: 1, aclara: 0, movim: 0, texto: 'HOLA', img: '' };
-const RANGO = { vel: [0, 3], giro: [-3, 3], escala: [.4, 1.8], x: [-.6, .6], y: [-.4, .4], inclina: [-1, 1], densidad: [8, 36], brillo: [0, 1], capaInt: [0, 1], rayos: [0, 1], glitch: [0, 1], barrido: [0, 1], volumen: [0, 1], tinte: [0, 1], grosor: [0, 1], relieve: [0, 1], contorno: [0, 1], angulo: [-1, 1], satura: [0, 2], contraste: [.5, 2], aclara: [-1, 1], movim: [0, 4] };
+  vel: 1, giro: 1, escala: 1, x: 0, y: 0, inclina: 0, densidad: 14, brillo: .5, letras: 'codigo', capa: 'codigo', capaInt: .5, rayos: 0, glitch: 0, barrido: 1, volumen: .5, tinte: 0, grosor: .1, relieve: 0, contorno: 0, angulo: 0, satura: 1, contraste: 1, aclara: 0, movim: 0, ritmo: 0, flota: 0, balanceo: 0, latido: 0, paseo: 0, onda: 0, cabeceo: 0, ciclo: 0, desarma: 0, texto: 'HOLA', img: '' };
+const RANGO = { vel: [0, 3], giro: [-3, 3], escala: [.4, 1.8], x: [-.6, .6], y: [-.4, .4], inclina: [-1, 1], densidad: [8, 36], brillo: [0, 1], capaInt: [0, 1], rayos: [0, 1], glitch: [0, 1], barrido: [0, 1], volumen: [0, 1], tinte: [0, 1], grosor: [0, 1], relieve: [0, 1], contorno: [0, 1], angulo: [-1, 1], satura: [0, 2], contraste: [.5, 2], aclara: [-1, 1], movim: [0, 4], ritmo: [0, 3], flota: [0, 1], balanceo: [0, 1], latido: [0, 1], paseo: [0, 1], onda: [0, 1], cabeceo: [0, 1], ciclo: [0, 1], desarma: [0, 1] };
+const ANIMA = ['flota', 'balanceo', 'latido', 'paseo', 'onda', 'cabeceo', 'ciclo', 'desarma'];
+// Como avanza el giro: parejo, con pausas, pendulo o de a cuartos. Devuelve siempre un angulo entre 0 y TAU. Igual que Giro en Motor.cs.
+const girar = (a, r) => { const T = Math.PI * 2, q = a / (T / 4), i = Math.floor(q), x = Math.min(1, (q - i) * 2.6); return ((r === 1 ? a - .24 * Math.sin(4 * a) : r === 2 ? .9 * Math.sin(a) : r === 3 ? (i + x * x * (3 - 2 * x)) * T / 4 : a) + T) % T; };
 const DE_IMAGEN = ['volumen', 'tinte', 'grosor', 'relieve', 'contorno', 'angulo', 'satura', 'contraste', 'aclara', 'movim'];
 
 // Imagen de un fondo: base64 de [1, ancho, alto] y dos bytes por pixel (rgb de 5 bits y uno de "es objeto").
@@ -32,7 +35,7 @@ function normalizar(e) {
   if (Array.isArray(e.c)) for (let i = 0; i < 4; i++) if (hex(e.c[i])) o.c[i] = e.c[i].toLowerCase();
   for (const k of ['fondo', 'atras']) if (hex(e[k])) o[k] = e[k].toLowerCase();
   for (const k in RANGO) if (Number.isFinite(e[k])) o[k] = Math.round(Math.min(RANGO[k][1], Math.max(RANGO[k][0], e[k])) * 1000) / 1000;
-  o.movim = Math.round(o.movim);
+  o.movim = Math.round(o.movim); o.ritmo = Math.round(o.ritmo);
   if (Object.hasOwn(LETRAS, String(e.letras))) o.letras = e.letras;
   if (CAPAS.includes(e.capa)) o.capa = e.capa;
   const limpio = (s, n) => s.replace(/[\u0000-\u001f\u007f<>"'`]/g, m => (n === 14 && m >= ' ' ? m : '')).slice(0, n);
@@ -53,7 +56,7 @@ const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
 const COMUN = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform vec2 uRes,uCelda,uGrilla,uPos,uMouse; uniform float uN,uT,uTg,uEscala,uIncl,uCapaInt,uRayos,uGlitch,uBarrido; uniform int uCapa;
+uniform vec2 uRes,uCelda,uGrilla,uPos,uMouse; uniform float uN,uT,uTg,uEscala,uIncl,uCapaInt,uRayos,uGlitch,uBarrido,uFlota,uBalanceo,uLatido,uPaseo,uOnda,uCabeceo,uCiclo,uDesarma; uniform int uCapa;
 uniform vec3 uC0,uC1,uC2,uC3,uAtras; out vec4 sal;
 #define TAU 6.2831853
 struct Salida{ float den,luz,g,cod; };
@@ -67,7 +70,7 @@ float caja2(vec2 p,vec2 b){ vec2 q=abs(p)-b; return length(max(q,0.))+min(max(q.
 float smin(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
 float smax(float a,float b,float k){ return -smin(-a,-b,k); }
 float extruir(float d,float z,float h){ vec2 w=vec2(d,abs(z)-h); return min(max(w.x,w.y),0.)+length(max(w,0.))-.025; }
-vec3 grad(float x){ x=clamp(x,0.,1.)*3.; return x<1.?mix(uC0,uC1,x):x<2.?mix(uC1,uC2,x-1.):mix(uC2,uC3,x-2.); }
+vec3 grad(float x){ x=clamp(x,0.,1.); if(uCiclo>0.) x=1.-abs(fract((x+uT*.35*uCiclo)*.5)*2.-1.); x*=3.; return x<1.?mix(uC0,uC1,x):x<2.?mix(uC1,uC2,x-1.):mix(uC2,uC3,x-2.); }
 `;
 const CUERPO = tipo => `
 float quebrado(float y,float s){ return (ruido(vec2(y*4.,s))-.5)*.34+(ruido(vec2(y*13.,s+7.))-.5)*.12+(ruido(vec2(y*34.,s+3.))-.5)*.04; }
@@ -77,10 +80,13 @@ void main(){
   if(uGlitch>0.){ float q=floor(uT*18.),on=step(1.-.16*uGlitch,h1(floor(uT*2.3)))+step(loc,.28)*step(.01,uRayos);
     cel.x+=min(on,1.)*floor((h2(vec2(floor(cel.y/3.),q))-.5)*18.*uGlitch*step(.66,h2(vec2(floor(cel.y/3.)+9.,q)))); }
   vec2 uv0=((cel+.5)*uCelda-.5*uRes)/uN, uv=(uv0-uPos)/uEscala; vec3 col=vec3(0); float den=0.,cod=0.,modelo=0.;
+  uv-=vec2(.20*uPaseo*sin(uT*.41),.08*uPaseo*sin(uT*.73)+.06*uFlota*sin(uT*1.3)); uv*=rot(.32*uBalanceo*sin(uT*.9));
+  if(uLatido>0.){ float x=fract(uT*.8); uv/=1.+uLatido*(.20*exp(-pow((x-.12)*12.,2.))+.12*exp(-pow((x-.36)*12.,2.))); }
+  uv+=uOnda*vec2(.045*sin(uv.y*11.+uT*2.6),.020*sin(uv.x*9.+uT*1.9));
   float azar=h2(cel+floor(uT*2.+h2(cel)*9.)*.31);
 ` + (tipo === 'modelo' ? `
   float cub=0.,luz=0.; vec3 cb=vec3(0);
-  if(abs(uv.x)<LIM.x&&abs(uv.y)<LIM.y){ preparar(); mat2 MX=rot(uMouse.x*.5),MY=rot(uIncl*.9-uMouse.y*.35);
+  if(abs(uv.x)<LIM.x&&abs(uv.y)<LIM.y){ preparar(); mat2 MX=rot(uMouse.x*.5),MY=rot(uIncl*.9+.5*uCabeceo*sin(uT*.8)-uMouse.y*.35);
     // El primer rayo explora: si nunca se acerca al modelo, los otros tres no se tiran; si se acerca, arrancan desde ahi.
     float cerca=max(.03,uCelda.y/uN/uEscala*3.)/PASO,ti=3.; bool lejos=true;
     for(int i=0;i<4;i++){ vec2 s=vec2(float(i&1),float(i>>1))*.5-.25; vec3 ro=vec3(0,0,-5.),rd=normalize(vec3(uv+s*uCelda/uN/uEscala,1.5)); ro.yz*=MY; rd.yz*=MY; ro.xz*=MX; rd.xz*=MX;
@@ -95,6 +101,7 @@ void main(){
 ` : `
   Salida o=Salida(0.,0.,0.,0.); preparar(); campo(uv,cel,o); den=clamp(o.den,0.,1.); col=grad(o.g)*o.luz*(1.+fl); cod=o.cod;
 `) + `
+  if(uDesarma>0.&&h2(cel+17.)<uDesarma*smoothstep(.25,1.,sin(uT*.55))){ den=0.; col=vec3(0); modelo=0.; }
   if(den<.03&&uCapa>0&&uCapaInt>0.){ float v=0.,r=length(uv0); vec3 k=uAtras;
     if(uCapa==1){ float n=ruido(uv0*4.+vec2(uT*.10,-uT*.07))*.65+ruido(uv0*9.-uT*.13)*.35; v=smoothstep(.42,.85,n); cod=1.; }
     else if(uCapa==2){ for(int q=0;q<2;q++){ float s=h1(cel.x+float(q)*77.),vel=mix(5.,17.,s),lar=mix(12.,34.,h1(cel.x*1.7+float(q))),y=mod(cel.y+uT*vel+s*400.,uGrilla.y+lar+20.*s),c=1.-y/lar;
@@ -194,8 +201,8 @@ class Motor {
   get N() { return Math.min(this.H, this.W / 1.25); }
   _escena(cfg, destino) { const D = this.din; const forma = cfg.escena === 'texto' || cfg.escena === 'imagen'; if (forma) cfg.img ? this._imagen(cfg.img) : this._texto(cfg.texto); this._tx(0, null); this._tx(1, null); this._tx(2, null); this._tx(3, forma ? this.txT : null);
     this._pase(this.programa(cfg.escena), destino, this.gx, this.gy, (u, gl) => { const f = (k, ...v) => u[k] && gl['uniform' + v.length + 'f'](u[k], ...v);
-      f('uRes', this.W, this.H); f('uCelda', this.cw, this.ch); f('uGrilla', this.gx, this.gy); f('uN', this.N); f('uT', this.t); f('uTg', this.tg); f('uPos', cfg.x + D.x, cfg.y + D.y); f('uEscala', cfg.escala * D.escala); f('uIncl', cfg.inclina); f('uMouse', ...D.mouse);
-      f('uCapaInt', cfg.capaInt); f('uRayos', cfg.rayos); f('uGlitch', cfg.glitch); f('uBarrido', cfg.barrido); f('uKern', D.kern); for (const k of DE_IMAGEN) f('u' + k[0].toUpperCase() + k.slice(1), cfg[k]); cfg.c.forEach((c, i) => f('uC' + i, ...rgb(c))); f('uAtras', ...rgb(cfg.atras)); if (u.uCapa) gl.uniform1i(u.uCapa, CAPAS.indexOf(cfg.capa));
+      f('uRes', this.W, this.H); f('uCelda', this.cw, this.ch); f('uGrilla', this.gx, this.gy); f('uN', this.N); f('uT', this.t); f('uTg', girar(this.tg, cfg.ritmo)); f('uPos', cfg.x + D.x, cfg.y + D.y); f('uEscala', cfg.escala * D.escala); f('uIncl', cfg.inclina); f('uMouse', ...D.mouse);
+      f('uCapaInt', cfg.capaInt); f('uRayos', cfg.rayos); f('uGlitch', cfg.glitch); f('uBarrido', cfg.barrido); f('uKern', D.kern); for (const k of [...DE_IMAGEN, ...ANIMA]) f('u' + k[0].toUpperCase() + k.slice(1), cfg[k]); cfg.c.forEach((c, i) => f('uC' + i, ...rgb(c))); f('uAtras', ...rgb(cfg.atras)); if (u.uCapa) gl.uniform1i(u.uCapa, CAPAS.indexOf(cfg.capa));
       if (u.uTexto) { gl.uniform1i(u.uTexto, 3); f('uTextoTam', ...this.txTam); } if (u.uHora) { const d = new Date(), h = d.getHours(), m = d.getMinutes(); gl.uniform4i(u.uHora, h / 10 | 0, h % 10, m / 10 | 0, m % 10); } }); }
   dibujar() { const gl = this.gl, T = this.tex, mez = this.previa && this.mz < 1; this._atlas(); this._escena(this.cfg, T[0][1]); let cel = T[0][0];
     if (mez) { this._escena(this.previa, T[1][1]); this._tx(3, null); this._tx(0, T[1][0]); this._tx(1, T[0][0]); for (const n of [0, 1]) { gl.activeTexture(gl.TEXTURE0 + n); gl.generateMipmap(gl.TEXTURE_2D); } this._pase(this.pM, T[2][1], this.gx, this.gy, (u, q) => { q.uniform1i(u.uA, 0); q.uniform1i(u.uB, 1); q.uniform1f(u.uM, this.mz); q.uniform1f(u.uT, this.t); }); cel = T[2][0]; }
@@ -213,5 +220,5 @@ class Motor {
 }
 // Imagen fija a la resolucion que se pida.
 function foto(cfg, ancho, alto, t = 27.9, tg = .35, tipo = 'image/png') { const c = document.createElement('canvas'), m = new Motor(c, cfg, { ancho, alto, t, tg, conservar: true }); m.dibujar(); return new Promise(r => c.toBlob(b => { m.destruir(); r(b); }, tipo, .9)); }
-g.K3RN = { ESCENAS: ESC, DE_IMAGEN, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA } };
+g.K3RN = { ESCENAS: ESC, DE_IMAGEN, ANIMA, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA } };
 })(window);

@@ -4,7 +4,7 @@ Fondos de pantalla vivos en ASCII para Windows y Mac. Gratis.
 
 | Carpeta | Qué es |
 | --- | --- |
-| `web/motor` | El motor WebGL2, las escenas y los 40 fondos. Lo comparten la web y la app. |
+| `web/motor` | El motor WebGL2, las escenas y los 54 fondos. Lo comparten la web y la app. |
 | `web/` | Landing y Estudio. Sitio estático, sin compilación. Vercel publica esta carpeta. |
 | `app/` | App de Windows: C# y .NET Framework 4.8. `Motor.cs` dibuja los fondos con OpenGL; WebView2 solo muestra la ventana de control (`ui/`). |
 | `mac/` | App de macOS en Swift. Usa las mismas páginas de `app/ui`. |
