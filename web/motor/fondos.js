@@ -72,5 +72,6 @@ f('vinilo', 'Lado B', 'vinilo', 'fff0d0 ff9e4d f0487a 5a4a8a', { capa: 'nada', b
 f('brindis', 'Brindis', 'fuegos', 'fff8c0 ffb03d ff4d8a 7a8aff', { capa: 'nada', fondo: '#02030a', brillo: .8, densidad: 10 }),
 f('celulas', 'Células', 'celulas', 'fff0a0 7affc0 2f9ed8 5a3dc4', { capa: 'nada', fondo: '#02060a', densidad: 11 }),
 f('caleidoscopio', 'Caleidoscopio', 'caleidoscopio', 'fff573 ff8a3d f03d9e 5a5cff', { capa: 'nada', brillo: .6, densidad: 10 }),
+f('lirio', 'Lily, let it bloom', 'lirio', '5f0008 ff1c08 ff820f fff046', { letras: 'lirio', capa: 'nada', giro: .315, brillo: .3, densidad: 12 }),
 ];
 })(window);

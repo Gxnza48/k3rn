@@ -2,7 +2,7 @@
 
 # K3rn
 
-70 fondos de pantalla vivos en ASCII para Windows y Mac. Gratis. Tu equipo los dibuja en el momento: ninguno es un video.
+71 fondos de pantalla vivos en ASCII para Windows y Mac. Gratis. Tu equipo los dibuja en el momento: ninguno es un video.
 
 **[Descargar](https://k3rn.vercel.app/#descargar)** · **[Crear el tuyo en el Estudio](https://k3rn.vercel.app/estudio)**
 
@@ -22,7 +22,7 @@ Si te gusta, una ⭐ ayuda a que más gente lo encuentre.
 
 | Carpeta | Qué es |
 | --- | --- |
-| `web/motor` | El motor WebGL2, las escenas y los 70 fondos. Lo comparten la web y la app. |
+| `web/motor` | El motor WebGL2, las escenas y los 71 fondos. Lo comparten la web y la app. |
 | `web/` | Landing y Estudio. Sitio estático, sin compilación. Vercel publica esta carpeta. |
 | `app/` | App de Windows: C# y .NET Framework 4.8. `Motor.cs` dibuja los fondos con OpenGL; WebView2 solo muestra la ventana de control (`ui/`). |
 | `mac/` | App de macOS en Swift. Usa las mismas páginas de `app/ui`. |

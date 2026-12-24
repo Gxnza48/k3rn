@@ -294,6 +294,47 @@ caleidoscopio: C('Caleidoscopio', `
 void campo(vec2 uv,vec2 cel,inout Salida o){ float r=length(uv),a=atan(uv.y,uv.x)+uTg; const float k=TAU/10.; a=abs(mod(a,k)-k*.5); vec2 q=r*vec2(cos(a),sin(a)); vec2 z=q*4.6+vec2(-uT*.22,uT*.11); float v=0.,g=0.; for(int i=0;i<3;i++){ z=abs(fract(z*.5)*2.-1.); float d=abs(z.x-z.y*.8)+.25*abs(z.x+z.y-1.); float l=smoothstep(.16,.02,abs(d-.36-.12*sin(uT*.5+float(i)*2.))); v=max(v,l*(1.-.22*float(i))); g+=d*.33; z=z*1.7+vec2(.3,.1)*sin(uT*.13+float(i)); z*=rot(.6); }
   float an=.5+.5*sin(r*26.-uT*1.8); v=v*(.45+.55*an)+smoothstep(.05,.0,r)*.9; o.den=clamp(v,0.,1.); o.luz=v*1.2; o.g=clamp(abs(fract(r*1.3-uT*.05+g*.5)*2.-1.),0.,1.); }`),
 
+// Lirio que florece, explota y vuelve a armarse. Idea y especificacion de un amigo de Gonza, que lo tenia en Wallpaper Engine.
+// El ciclo dura 3220/120 s porque uT vuelve a 0 en 3220: asi el corte cae justo entre dos vueltas.
+lirio: C('Lirio', `
+const float ES=.53,CICLO=26.83333; vec2 CS[6],D0[6],SC[6],SD[6]; vec4 AR[6],FO[6],SA[6]; vec3 AN[6]; float GA; float ID; vec3 QH;
+float suave(float x){ x=clamp(x,0.,1.); return x*x*(3.-2.*x); }
+// Linea central: arco de curvatura constante. Devuelve (recorrido s, altura sobre el arco, costado).
+vec3 arco(vec3 p,vec2 c,vec2 d0,vec4 a){ vec2 q=vec2(dot(p.xz,c)-a.x,p.y),n=vec2(d0.y,-d0.x); float k=abs(a.z),sg=sign(a.z); vec2 v=q-n/a.z; return vec3(atan(dot(v,d0),-sg*dot(v,n))/k,sg*(length(v)-1./k),dot(p.xz,vec2(-c.y,c.x))); }
+void armar(float g){ GA=g; for(int i=0;i<6;i++){ float f=float(i),in_=float(i&1),h=h1(f+2.),h2_=h1(f+11.),e=suave(in_>.5?(g-.12)/.88:g*1.10);
+    float a=f*TAU/6.+uTg+e*((h-.5)*.16+.035*sin(uT*.7+f*2.1)); CS[i]=vec2(cos(a),sin(a));
+    float t0=mix(.60,.46+.12*h+.035*sin(uT*.9+f*1.7),e),L=mix(1.12-.05*in_,(1.24+.16*h2_)*(1.-.10*in_),e),k=mix(-1.14,1.22+.38*h-.12*in_,e); if(abs(k)<.06)k=k<0.?-.06:.06;
+    AR[i]=vec4(mix(.034-.012*in_,.03,e),t0,k,L); D0[i]=vec2(sin(t0),cos(t0)); FO[i]=vec4(mix(.27,.37-.03*in_,e),mix(2.3,.62,e),.055*e,h*20.);
+    float b=a+.22*(h2_-.5),ab=smoothstep(.35,.95,g),s0=mix(.03,.14+.12*h+.02*sin(uT*1.1+f*2.6),ab),sl=(.74+.14*h2_)*mix(.55,1.,ab),sk=mix(.08,.55+.45*h,ab); SC[i]=vec2(cos(b),sin(b)); SD[i]=vec2(sin(s0),cos(s0)); SA[i]=vec4(.02,s0,sk,sl);
+    float r=.02+(cos(s0)-cos(s0+sk*sl))/sk,y=(sin(s0+sk*sl)-sin(s0))/sk; AN[i]=vec3(r*SC[i].x,y,r*SC[i].y); } }
+float mapa(vec3 p){ float d=9.; for(int i=0;i<6;i++){ vec4 a=AR[i],f=FO[i]; vec3 q=arco(p,CS[i],D0[i],a); float u=clamp(q.x/a.w,0.,1.),z=abs(q.z),lado=q.z>0.?1.7:0.;
+    float w=f.x*1.12*sqrt(sin(3.14159*u)+.0004)*pow(1.-u+.0001,.3)*(1.+GA*(.045*sin(u*31.+f.w+lado)+.03*sin(u*67.+f.w*3.+lado)));
+    float dv=q.y-f.y*z*z-f.z*sin(u*8.5+f.w+lado)*z/f.x,x=2.*f.y*z; vec2 m=vec2(abs(dv)/sqrt(1.+x*x)-.010,max(z-w,max(-q.x,q.x-a.w))); float e=length(max(m,0.))+min(max(m.x,m.y),0.);
+    if(e<d){ d=e; ID=float(i); QH=vec3(u,q.z/max(w,.01),dv); } }
+  if(GA>.02) for(int i=0;i<6;i++){ vec3 q=arco(p,SC[i],SD[i],SA[i]),t=p-AN[i]; float e=q.x>0.&&q.x<SA[i].w?length(q.yz)-.0125:9.; if(e<d){ d=e; ID=10.; QH=vec3(q.x/SA[i].w,0.,0.); }
+    float l=clamp(dot(t.xz,SC[i]),-.05,.05); t.xz-=l*SC[i]; e=length(t)-.032; if(e<d){ d=e; ID=20.; } }
+  float e=max(length(p.xz)-.017,abs(p.y-.36)-.36); e=min(e,length(p-vec3(0,.74,0))-.040); e+=.5*step(GA,.25); if(e<d){ d=e; ID=11.; QH=vec3(p.y,0.,0.); } return d; }
+// Un pedazo del capullo: sale disparado, frena y flota (te); despues cae en una espiral de tres brazos (c).
+vec2 pedazo(float i,float te,float c,float ce,float se){ float a=h1(i+.5)*TAU,u=h1(i*1.7+3.),r=.20*sqrt(sin(3.14159*u)); vec3 p=vec3(r*cos(a),u*1.1,r*sin(a)),v=normalize(p-vec3(0,.50,0)+.35*(vec3(h1(i+7.),h1(i+17.),h1(i+27.))-.5));
+  p+=v*(.35+1.35*h1(i*2.3+5.))*(1.-exp(-2.8*te))+.035*vec3(sin(uT*.9+i),cos(uT*.7+i*2.),0.); vec2 e=vec2(p.x,p.y*ce+p.z*se); if(c<0.) return e;
+  float q=clamp(c/3.15,0.,1.),R=(.10+1.30*h1(i*3.1+9.))*(1.-pow(q,1.7)),b=floor(h1(i*4.3+1.)*3.)*TAU/3.+R*2.7+(h1(i+31.)-.5)*.5+.7*c+.62*c*c; return mix(e,R*vec2(cos(b),sin(b)*.55),smoothstep(0.,.42,q)); }
+void campo(vec2 uv,vec2 cel,inout Salida o){ float c=mod(uT+12.9333,CICLO),el=.5+.6*uIncl-.35*uMouse.y,ce=cos(el),se=sin(el); vec2 X=vec2(uv.x/ES,uv.y/ES+.30),cu=uCelda/uN/uEscala/ES;
+  float g=c<5.?0.:c<10.?suave((c-5.)/5.):c<20.?1.:1.-suave((c-20.)/4.),esc=c<3.5?suave((c-2.75)/.75):c<24.8?1.:0.; armar(g);
+  if(esc>.01){ vec2 x=X/esc; if(abs(x.x)<1.45&&x.y>-1.05&&x.y<1.35){ vec3 rd=vec3(0,-se,ce),ro=vec3(x.x,x.y*ce,x.y*se)-rd*1.8; float t=0.,d=1.,ant=9.,linea=0.; for(int k=0;k<70;k++){ d=mapa(ro+rd*t); if(d<.005||t>3.6)break; if(d>ant&&ant<.022)linea=1.; ant=d; t+=d*.8; }
+    if(d<.03&&t<3.6){ vec3 p=ro+rd*t,q=QH; float id=ID; vec3 n=vec3(0); for(int k=0;k<4;k++){ vec3 e=.5773*(2.*vec3(float(((k+3)>>1)&1),float((k>>1)&1),float(k&1))-1.); n+=e*mapa(p+e*.006); } n=normalize(n);
+      vec3 l=normalize(vec3(-.45,.80,-.45)); float dif=max(dot(n,l),0.),esp=pow(max(dot(reflect(-l,n),-rd),0.),22.),lz=.30+.85*dif,gg;
+      if(id<9.){ float u=q.x,b=abs(q.y); float in_=.01+.32*smoothstep(.03,.34,u)+.30*smoothstep(.46,.80,u)+.37*smoothstep(.78,1.,u); in_+=.24*exp(-pow(q.y*7.,2.))*smoothstep(.12,.35,u)*(1.-u); float fu=.10+.24*smoothstep(0.,.6,u)+.52*smoothstep(.72,1.,u);
+        float ca=.02+.34*smoothstep(.10,.55,u)+.62*smoothstep(.55,1.,u); gg=mix(ca,q.z>0.?in_:fu,smoothstep(.05,.55,g)); lz*=1.-.42*b*b*b*g; if(dif<.34) lz*=mod(cel.x+cel.y*2.,5.)<2.?.62:.95; if(linea>.5) lz*=.34; esp*=.9; }
+      else { gg=id>19.?.80:id>10.5?.62:.42+.3*q.x; lz=lz*.9+.25; }
+      o.den=1.; o.g=clamp(gg+esp*.45,0.,1.); o.luz=lz*1.55+esp*1.1; } } }
+  if(c<3.3||c>=24.8){ float te=c<4.?c+CICLO-24.8:c-24.8,cc=c<4.?c:-1.,fin=c<4.?1.-smoothstep(3.0,3.3,c):1.; for(int k=0;k<560;k++){ float i=float(k); vec2 p=pedazo(i,te,cc,ce,se),z=abs(X-p)/cu; float u=h1(i*1.7+3.),v=0.;
+      if(max(z.x,z.y)<.5) v=(1.0+.8*h1(i+41.))*fin; else if(cc>.35){ vec2 w=pedazo(i,te-.20,cc-.16,ce,se)-p,y=X-p; float s=clamp(dot(y,w)/max(dot(w,w),1e-5),0.,1.); z=abs(y-w*s)/cu; if(max(z.x,z.y)<.5&&h2(cel+floor(uT*9.))>.5) v=.75*(1.-s)*fin; }
+      if(v>o.luz){ o.den=1.; o.luz=v; o.g=.06+.34*smoothstep(.1,.6,u)*(cc>0.?1.-.7*clamp(cc*.5,0.,1.):1.)+.55*smoothstep(.62,1.,u)*(cc>0.?1.-.8*clamp(cc*.5,0.,1.):1.); } } }
+  if(c>10.&&c<23.4){ for(int k=0;k<154;k++){ float i=float(k),P=2.2+1.2*h1(i+.3),tt=c-10.-i*.0182; if(tt<0.)continue; float n=floor(tt/P),nace=n*P+i*.0182; if(nace>10.)continue; float s=i*1.31+n*7.7,vi=P*(.55+.35*h1(s+1.)),ag=tt-n*P-.55*h1(s+2.)*h1(s+4.); if(ag<0.||ag>vi)continue;
+      vec3 a=AN[int(mod(i,6.))]; float q=ag/vi; vec2 p=vec2(a.x,a.y*ce+a.z*se); p.x+=(h1(s+5.)-.5)*2.9*sqrt(q)+.03*sin(uT*1.7+i); p.y+=ag*(.12+.34*h1(s+6.)); vec2 z=abs(X-p)/cu; if(max(z.x,z.y)>.5)continue;
+      float tipo=h1(s+8.),v=smoothstep(0.,.22,q)*(1.-smoothstep(.45,1.,q)); v*=tipo>.94?2.2:tipo>.74?1.6:1.25; if(v>o.luz*.75){ o.den=1.; o.luz=v; o.g=tipo>.94?1.:tipo>.74?.78:.08+.26*h1(s+9.); } } }
+  o.cod=2.+mod(cel.x+(uGrilla.y-1.-cel.y)*5.,14.); }`),
+
 imagen: M('Tu imagen', `
 uniform sampler2D uTexto; uniform vec2 uTextoTam; uniform float uVolumen,uTinte,uGrosor,uRelieve,uContorno,uAngulo,uSatura,uContraste,uAclara,uMovim; mat2 GR,GV,GI; float SUBE;
 void preparar(){ int m=int(uMovim+.5); GR=rot(m==0?.75*sin(uTg):m==1?uTg:m==3?.2*sin(uTg):0.); GV=rot(m==2?uTg:0.); GI=rot(uAngulo*TAU*.5); SUBE=m==3?.13*cos(uTg):0.; }

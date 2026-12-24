@@ -12,6 +12,7 @@ const LETRAS = {
   puntos: { nombre: 'Puntos', rampa: '·∙•●', signos: '·∙•●·∙•●·∙•●·∙•●·∙•●·∙•●' },
   letras: { nombre: 'Letras', rampa: '.ilcvxzsoeanhkbdXZEKRNBM', signos: 'KERNELkerningK3RNabcdefg' },
   lineas: { nombre: 'Líneas', rampa: '·-–=≡╪╬', signos: '─│┌┐└┘├┤┬┴┼═║╒╓╔╕╖╗╘╙╚╛╜' },
+  lirio: { nombre: 'Lily let it bloom', rampa: 'iltyeobm', signos: 'lilyletitbloomlilyletitb' },
 };
 const BASE = { v: 1, nombre: 'Sin nombre', escena: 'etiqueta', c: ['#fff573', '#ff9e33', '#ff548f', '#cc9eff'], fondo: '#000000', atras: '#40404a',
   vel: 1, giro: 1, escala: 1, x: 0, y: 0, inclina: 0, densidad: 14, brillo: .5, letras: 'codigo', capa: 'codigo', capaInt: .5, rayos: 0, glitch: 0, barrido: 1, volumen: .5, tinte: 0, grosor: .1, relieve: 0, contorno: 0, angulo: 0, satura: 1, contraste: 1, aclara: 0, movim: 0, ritmo: 0, flota: 0, balanceo: 0, latido: 0, paseo: 0, onda: 0, cabeceo: 0, ciclo: 0, desarma: 0, texto: 'HOLA', img: '' };
@@ -72,6 +73,7 @@ float smax(float a,float b,float k){ return -smin(-a,-b,k); }
 float extruir(float d,float z,float h){ vec2 w=vec2(d,abs(z)-h); return min(max(w.x,w.y),0.)+length(max(w,0.))-.025; }
 vec3 grad(float x){ x=clamp(x,0.,1.); if(uCiclo>0.) x=1.-abs(fract((x+uT*.35*uCiclo)*.5)*2.-1.); x*=3.; return x<1.?mix(uC0,uC1,x):x<2.?mix(uC1,uC2,x-1.):mix(uC2,uC3,x-2.); }
 `;
+// cod: 0 letra segun el brillo, 1 signo al azar, 2 en adelante el signo numero cod-2 (asi una escena puede escribir una frase).
 const CUERPO = tipo => `
 float quebrado(float y,float s){ return (ruido(vec2(y*4.,s))-.5)*.34+(ruido(vec2(y*13.,s+7.))-.5)*.12+(ruido(vec2(y*34.,s+3.))-.5)*.04; }
 void main(){
@@ -114,7 +116,7 @@ void main(){
     for(int k=0;k<4;k++){ float s=id*5.+float(k)*2.3,bx=mix(x0*.25,x0,smoothstep(0.,1.,yn)),x=bx+quebrado(yn,s),nace=1.;
       if(k>0){ float yb=.35+.5*h1(s); x=bx+quebrado(yn,id*5.)+max(yb-yn,0.)*(h1(s+1.)-.5)*2.6+quebrado(yn,s)*.5*smoothstep(yb,yb-.1,yn); nace=step(yn,yb)*smoothstep(yb-.45,yb,yn); }
       float b=.010/(abs(uv0.x-x)+.004)*fl*step(1.-loc*9.,yn)*nace*(k==0?1.:.55); if(b>.12&&modelo<.5){ col+=mix(grad(.15+.5*yn),vec3(1),clamp(b*.6,0.,.85))*min(b,1.8); den=max(den,min(b*1.2,1.)); cod=0.; } } }
-  float gl=den<.03?0.:cod>.5?16.+floor(azar*24.):1.+floor(min(den,.999)*15.);
+  float gl=den<.03?0.:cod>1.5?14.+cod:cod>.5?16.+floor(azar*24.):1.+floor(min(den,.999)*15.);
   sal=vec4(gl>0.?col:vec3(0),(gl+modelo*64.)/255.); }`;
 
 const MEZCLA = `#version 300 es
