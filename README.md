@@ -1,12 +1,13 @@
 # K3rn
 
-Fondos de pantalla vivos en ASCII para Windows. Gratis.
+Fondos de pantalla vivos en ASCII para Windows y Mac. Gratis.
 
 | Carpeta | Qué es |
 | --- | --- |
 | `web/motor` | El motor WebGL2, las escenas y los 40 fondos. Lo comparten la web y la app. |
 | `web/` | Landing y Estudio. Sitio estático, sin compilación. Vercel publica esta carpeta. |
-| `app/` | App de Windows (C#, .NET Framework 4.8 y WebView2) y su instalador NSIS. |
+| `app/` | App de Windows: C# y .NET Framework 4.8. `Motor.cs` dibuja los fondos con OpenGL; WebView2 solo muestra la ventana de control (`ui/`). |
+| `mac/` | App de macOS en Swift. Usa las mismas páginas de `app/ui`. |
 | `scripts/` | Servidor local, compilación e imágenes de la galería. |
 
 ## Trabajar
@@ -29,3 +30,11 @@ Todo lo que entra de afuera pasa por `K3RN.normalizar`, que solo deja campos y v
 ## App
 
 La configuración y el registro de errores quedan en `%LOCALAPPDATA%\K3rn`. El protector de pantalla es el mismo ejecutable copiado como `K3rn.scr`. Antes de activarlo se guarda el protector anterior, y vuelve al desactivarlo o desinstalar.
+
+## macOS
+
+`gh workflow run mac.yml` compila la app en una Mac de GitHub, la recorre sola y deja el `.dmg` y las capturas como artefacto. Si todo da OK, copia el `.dmg` a `web/descargas/`. Va con firma local, sin verificar por Apple: para eso hace falta una cuenta de desarrollador paga.
+
+## Rendimiento
+
+`K3rn.exe --medir CARPETA` guarda el tiempo de GPU por cuadro y una captura de cada fondo. Sirve para comparar antes y después de tocar el motor.
