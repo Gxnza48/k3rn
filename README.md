@@ -1,6 +1,24 @@
+<p align="center"><a href="https://k3rn.vercel.app"><img src="web/posters/og.jpg" alt="K3rn escrito con caracteres ASCII" width="720"></a></p>
+
 # K3rn
 
-Fondos de pantalla vivos en ASCII para Windows y Mac. Gratis.
+54 fondos de pantalla vivos en ASCII para Windows y Mac. Gratis. Tu equipo los dibuja en el momento: ninguno es un video.
+
+**[Descargar](https://k3rn.vercel.app/#descargar)** · **[Crear el tuyo en el Estudio](https://k3rn.vercel.app/estudio)**
+
+| | | |
+| --- | --- | --- |
+| ![Etiqueta](app/ui/mini/etiqueta.webp) | ![Con cariño](app/ui/mini/con-carino.webp) | ![Horizonte de sucesos](app/ui/mini/horizonte.webp) |
+| ![Mate](app/ui/mini/mate.webp) | ![Memento](app/ui/mini/memento.webp) | ![Aurora](app/ui/mini/aurora.webp) |
+
+- Convierte cualquier imagen en un modelo ASCII que gira.
+- Cambia colores, letras, movimiento y ambiente. Un fondo distinto en cada pantalla.
+- Se frena solo cuando abres un juego.
+- Sin cuenta y sin telemetría.
+
+Si te gusta, una ⭐ ayuda a que más gente lo encuentre.
+
+## El código
 
 | Carpeta | Qué es |
 | --- | --- |
@@ -30,6 +48,7 @@ powershell -ExecutionPolicy Bypass -File scripts\compilar.ps1     # deja web\des
 - Enlace web: `/estudio?c=<código>`. El código es la diferencia contra la configuración base, en base64url.
 - Enlace a la app: `k3rn://fondo/<código>`.
 - Fondo con imagen propia (`escena: 'imagen'`): `img` es base64 de `[1, ancho, alto]` y dos bytes por píxel. No entra en un enlace: viaja solo como archivo `.k3rn`.
+- Ícono: `node scripts/icono.mjs` lo dibuja y lo exporta a todos los formatos.
 - Archivo `.k3rn`: JSON `{ "k3rn": 1, "fondos": [ … ] }`.
 
 Todo lo que entra de afuera pasa por `K3RN.normalizar`, que solo deja campos y valores conocidos. La app muestra el fondo que llegó y pregunta antes de ponerlo.

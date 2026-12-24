@@ -9,3 +9,11 @@
 *.dmg binary
 *.png binary
 mac/** text eol=lf
+# mac/** es texto con LF, pero el icono no: convertirlo lo rompia.
+*.png binary
+*.ico binary
+*.webp binary
+*.jpg binary
+*.woff2 binary
+*.dmg binary
+*.exe binary
