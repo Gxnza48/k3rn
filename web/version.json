@@ -1,12 +1,12 @@
 {
   "win": {
-    "version": "1.3.0",
+    "version": "1.4.0",
     "archivo": "K3rn-Setup.exe",
-    "sha256": "a50606850dc88c1d9a8f2941cbab37f062695592f640ccb7cb01c6eb34172286"
+    "sha256": "0036dc8cd5f2a65479808485d1a85162b7ac26d56ac5f60de088638bede3cc50"
   },
   "mac": {
-    "version": "1.3.0",
+    "version": "1.4.0",
     "archivo": "K3rn.dmg",
-    "sha256": "eb8837ae93b329ed0f0844acc9ed1487844ddb27cd6e7ce795c0cde1dc420b90"
+    "sha256": "252f70292635d07c2154abf01b599e7e6af77680b83b71960ccc0c9e364abdfd"
   }
 }
