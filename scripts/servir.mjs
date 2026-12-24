@@ -1,0 +1,5 @@
+// Servidor local minimo: node scripts/servir.mjs [puerto]
+import http from 'node:http'; import { readFile, stat } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web'), T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.exe': 'application/octet-stream' };
+http.createServer(async (q, r) => { let p = path.normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); let f = path.join(raiz, p); if (!f.startsWith(raiz)) { r.writeHead(403).end(); return; }
+  try { if ((await stat(f)).isDirectory()) f = path.join(f, 'index.html'); } catch { f += '.html'; } try { const d = await readFile(f); r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(d); } catch { r.writeHead(404).end('404'); } }).listen(+(process.argv[2] || 4173), '127.0.0.1');

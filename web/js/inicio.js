@@ -1,0 +1,68 @@
+(() => {
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], F = K3RN_FONDOS, por = id => F.find(f => f.id === id);
+const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), tramo = (p, a, b) => lim((p - a) / (b - a)), suave = x => x * x * (3 - 2 * x), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, movil = matchMedia('(max-width: 820px)').matches;
+const estudio = f => '/estudio?f=' + (f.id && por(f.id) ? f.id : '') , enlace = c => '/estudio?c=' + K3RN.codificar(c);
+
+// --- Contenido
+const DEST = ['horizonte', 'cordillera', 'memento', 'galaxia', 'tormenta', 'doble-helice', 'fogon', 'hipercubo', 'mar-nocturno', 'donut', 'tunel', 'pulsar'].map(por);
+const lista = $('#lista'); DEST.forEach(f => { const li = document.createElement('li'); li.textContent = f.nombre; lista.append(li); }); const items = [...lista.children];
+$('#indice').style.height = `calc(100vh + ${DEST.length * (movil ? 34 : 48)}vh)`;
+const muro = $('#muro'); F.forEach((f, i) => { const a = document.createElement('a'), im = document.createElement('img'), s = document.createElement('span'); a.href = estudio(f); a.dataset.i = i; im.src = `/posters/${f.id}.webp`; im.alt = ''; im.loading = 'lazy'; im.width = 960; im.height = 600; s.textContent = f.nombre; a.append(im, s); muro.append(a); });
+const TINTAS = [['Atardecer', ['#fff573', '#ff9e33', '#ff548f', '#cc9eff']], ['Menta', ['#d0ff8a', '#6be08f', '#1fb8b0', '#1f5fae']], ['Hielo', ['#ffffff', '#9fdcff', '#5a8cff', '#b06bff']], ['Brasa', ['#fff06b', '#ff9a1f', '#ff3d1f', '#8a0f2e']], ['Papel', ['#ffffff', '#e4e4ea', '#b4b4c4', '#70707f']]];
+const YM = movil ? .42 : 0, mio = { ...por('hola-mundo'), texto: 'tu nombre', c: TINTAS[0][1], capa: 'puntos', atras: '#3a3a44', x: 0, y: .02, escala: movil ? 1.02 : 1, nombre: 'Mi fondo' }; let mioVer = 0;
+TINTAS.forEach(([n, c], i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', i === 0); b.style.background = `linear-gradient(135deg,${c})`; b.onclick = () => { $$('.tintas button').forEach(x => x.setAttribute('aria-pressed', x === b)); mio.c = c; mioVer++; }; $('#tintas').append(b); });
+if (movil) { $('#t-texto').value = mio.texto = 'hola'; } // en vertical, nueve letras quedan ilegibles
+$('#t-texto').oninput = e => { mio.texto = e.target.value.trim() ? e.target.value : 'K3rn'; mioVer++; }; $('#t-giro').oninput = e => { mio.giro = +e.target.value; mioVer++; }; $('#t-dens').oninput = e => { dens = +e.target.value; mio.densidad = dens; mioVer++; };
+$('#t-abrir').onclick = e => { e.currentTarget.href = enlace({ ...mio, escala: 1 }); };
+if (!/Windows/.test(navigator.userAgent)) { // En un celular o una Mac el .exe no sirve de nada: se ofrece el Estudio, que si funciona ahi.
+  const a = $('a[data-bajar][download]'); a.removeAttribute('download'); a.href = '/estudio'; a.textContent = 'Abrir el Estudio'; $('#datos-app').textContent = 'La app es para Windows 10 y 11. Desde aquí puedes crear tu fondo, copiar el enlace y abrirlo después en tu PC.'; }
+
+// --- Motor de fondo
+let m = null, dens = 13, clave = ''; const DB = movil ? 15 : 13;
+try { m = new K3RN.Motor($('#lienzo'), por('k3rn'), { zoom: true, dpr: movil ? 1.5 : 1.25, densidad: DB, t: 20, tg: 0 }); } catch (e) { document.documentElement.classList.add('sin-gl'); console.warn(e.message); }
+const HERO = { ...por('k3rn'), y: movil ? .4 : .13, escala: movil ? .95 : .9 }, CIERRE = { ...HERO, y: movil ? .3 : .15 };
+const tinta = c => c.forEach((v, i) => document.documentElement.style.setProperty('--c' + i, v));
+function poner(k, cfg, dur) { if (k === clave || !m) return; if (dur > 0 && !m.listo(cfg.escena)) return; clave = k; m.poner(cfg, quieto ? 0 : dur); tinta(cfg.c); }
+
+const sec = Object.fromEntries(['hero', 'indice', 'galeria', 'toque', 'escenario', 'descargar', 'dudas'].map(i => [i, document.getElementById(i)])); let geo = {}, vh = innerHeight, y = scrollY, ys = scrollY, mx = 0, my = 0, tx = 0, ty = 0;
+const medir = () => { vh = innerHeight; for (const k in sec) { const r = sec[k].getBoundingClientRect(); geo[k] = { t: r.top + scrollY, h: r.height }; } m && m.medir(); };
+addEventListener('resize', medir); addEventListener('load', medir); document.fonts?.ready.then(medir); new ResizeObserver(medir).observe(document.body); medir();
+addEventListener('scroll', () => { y = scrollY; }, { passive: true }); addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { tx = e.clientX / innerWidth * 2 - 1; ty = 1 - e.clientY / innerHeight * 2; } }, { passive: true });
+const P = k => lim((ys - geo[k].t) / Math.max(1, geo[k].h - vh));
+const marcas = $$('#marcas i'), pie = $('.hero-pie'), f1 = $('#f1'), f2 = $('#f2'), cajaMarcas = $('#marcas'), ver = (el, o, d = 0) => { el.style.opacity = o; el.style.visibility = o < .01 ? 'hidden' : 'visible'; el.style.transform = d ? `translateY(${d}px)` : ''; };
+let activo = -1;
+
+function cuadro() {
+  requestAnimationFrame(cuadro); ys += (y - ys) * (quieto ? 1 : .14); if (Math.abs(y - ys) < .3) ys = y; mx += (tx - mx) * .06; my += (ty - my) * .06;
+  const medio = ys + vh * .5, tapado = (ys >= geo.galeria.t && ys + vh <= geo.galeria.t + geo.galeria.h) || (ys >= geo.escenario.t && ys + vh <= geo.escenario.t + geo.escenario.h) || ys >= geo.dudas.t;
+  if (m) { (tapado || document.hidden || quieto) ? m.parar() : m.andar(); const D = m.din; D.mouse = [mx * .55, my * .5]; D.x = D.y = 0; D.escala = 1; D.brillo = 1; D.giro = null; $('#lienzo').style.opacity = 1; const od = m.o.densidad;
+    if (medio < geo.indice.t) { // Portada: kerning -> entrar en un caracter -> salir en otro lado
+      const p = P('hero'), k = suave(tramo(p, 0, .32)) * .62, z1 = tramo(p, .24, .5), z2 = tramo(p, .66, .9), z = p < .58 ? Math.pow(20, suave(z1)) : Math.pow(20, 1 - suave(z2)); m.o.densidad = DB; D.kern = k; D.zoom = quieto ? 1 : z;
+      const N = m.N / m.W * innerWidth, fz = 1.5 / 4.83 * N * HERO.escala, cx = innerWidth / 2, cy = vh / 2 - HERO.y * N; D.foco = p < .58 ? [(cx + (-.48 * (1 + k) + .06) * fz) / innerWidth, (cy - .07 * fz) / vh] : [.5, .53]; if (p < .58) D.mouse = [mx * .55 * (1 - z1), my * .5 * (1 - z1)];
+      if (p < .58) poner('hero', HERO, clave === '' || clave === 'horizonte-h' ? 0 : .8); else poner('horizonte-h', por('horizonte'), clave === 'hero' ? 0 : .8);
+      $('#lienzo').style.opacity = 1 - .72 * tramo(p, .42, .5) * (1 - tramo(p, .64, .74)); ver(pie, 1 - tramo(p, .05, .16), -80 * tramo(p, .05, .18)); ver(f1, tramo(p, .46, .51) * (1 - tramo(p, .62, .67)), 0); ver(f2, tramo(p, .86, .93), 0); cajaMarcas.style.opacity = 1 - tramo(p, .2, .27);
+      const e = 1 + k, C = [-1.44, -.48, .48, 1.44].map(v => v * e); marcas.forEach((el, i) => { const a = C[i] + .41, b = C[i + 1] - .41, x0 = cx + a * fz, x1 = cx + b * fz; el.style.width = Math.max(4, x1 - x0) + 'px'; el.style.transform = `translate(${x0}px,${cy + .82 * fz}px)`; el.firstElementChild.textContent = Math.round((b - a) * 100); }); }
+    else if (medio < geo.galeria.t + vh * .5) { m.o.densidad = DB; D.zoom = 1; const i = Math.min(DEST.length - 1, Math.floor(P('indice') * DEST.length * .9999)), f = DEST[i]; poner('i-' + f.id, f, .75); D.x = movil ? 0 : (K3RN.ESCENAS[f.escena].tipo === 'modelo' ? .30 : 0);
+      if (i !== activo) { activo = i; items.forEach((li, j) => li.classList.toggle('va', j === i)); $('#ficha-dato').textContent = `${F.indexOf(f) + 1} de ${F.length}: ${K3RN.ESCENAS[f.escena].nombre}`; $('#ficha-link').href = estudio(f); for (const j of [i + 1, i + 2]) DEST[j] && m.programa(DEST[j].escena); }
+      const al = items[0].offsetHeight; lista.style.transform = `translateY(${-(P('indice') * (DEST.length - 1) + .5) * al}px)`; }
+    else if (medio < geo.escenario.t + geo.escenario.h * .4) { m.o.densidad = dens; D.zoom = 1; D.y = YM; if (clave.startsWith('mio-') && clave !== 'mio-' + mioVer) { clave = 'mio-' + mioVer; m.poner(mio, 0); tinta(mio.c); } else poner('mio-' + mioVer, mio, .8); if (!m.listo('texto')) m.programa('texto'); }
+    else { m.o.densidad = DB; D.zoom = 1; D.kern = quieto ? 0 : 1.1 * (1 - suave(lim((ys + vh * .9 - geo.descargar.t) / (geo.descargar.h * .8)))); poner('cierre', CIERRE, .8); }
+    if (od !== m.o.densidad) m.medir(); }
+  escenario();
+}
+
+// --- Dos pantallas, un juego y el protector
+let m1, m2, paso = -1, gpu = 23; function escenario() { const g = geo.escenario, cerca = ys + vh * 1.4 > g.t && ys < g.t + g.h; if (!cerca) { m1 && (m1.parar(), m2.parar()); return; }
+  if (!m1) { try { const o = { dpr: 1.25, celdaMin: movil ? 5 : 7, fps: 40 }; m1 = new K3RN.Motor($('#m1'), por('etiqueta'), { ...o, tg: 0 }); m2 = new K3RN.Motor($('#m2'), por('tormenta'), { ...o, t: 27.9, tg: 0 }); } catch { return; } }
+  const p = P('escenario'), n = p < .34 ? 0 : p < .68 ? 1 : 2, jugando = n === 1; if (n !== paso) { paso = n; $$('.pasos>div').forEach((d, i) => d.classList.toggle('va', i === n)); $('#juego').classList.toggle('va', jugando); $('#clave').classList.toggle('va', n === 2); m1.poner(por(n === 2 ? 'galaxia' : 'etiqueta'), quieto ? 0 : .7); }
+  (jugando || quieto || document.hidden) ? (m1.parar(), m2.parar()) : (m1.andar(), m2.andar()); const meta = jugando ? 0 : 23; gpu += (meta - gpu) * .09; if (Math.abs(meta - gpu) < .4) gpu = meta; const s = Math.round(gpu) + ' %'; if ($('#gpu').textContent !== s) $('#gpu').textContent = s; }
+requestAnimationFrame(cuadro);
+
+// --- Galeria: un unico motor que salta a la tarjeta que se esta mirando
+let mg, cg, en = null, esp; const mirar = a => { clearTimeout(esp); if (a === en) return; if (!a) { en = null; mg && mg.parar(); cg && cg.remove(); return; }
+  esp = setTimeout(() => { en = a; const f = F[a.dataset.i]; try { if (!mg) { cg = document.createElement('canvas'); a.insertBefore(cg, a.lastChild); mg = new K3RN.Motor(cg, f, { dpr: 1.25, celdaMin: 6, fps: 50, t: 27.9, tg: .35 }); } else { a.insertBefore(cg, a.lastChild); mg.t = 27.9; mg.tg = .35; mg.poner(f, 0); mg.medir(true); mg.dibujar(); } if (!quieto) mg.andar(); } catch { } }, 90); };
+muro.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') mirar(e.target.closest('a')); }); muro.addEventListener('pointerleave', () => mirar(null)); muro.addEventListener('focusin', e => mirar(e.target.closest('a')));
+if (matchMedia('(hover: none)').matches) { const io = new IntersectionObserver(v => { for (const x of v) if (x.isIntersecting) mirar(x.target); }, { rootMargin: '-46% 0px -46% 0px' }); $$('#muro a').forEach(a => io.observe(a)); }
+window.__k = { get m() { return m; }, geo };
+})();

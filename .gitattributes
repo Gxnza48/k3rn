@@ -1,0 +1,7 @@
+* text=auto
+*.exe binary
+*.webp binary
+*.woff2 binary
+*.ico binary
+*.nsi text eol=crlf
+*.ps1 text eol=crlf
