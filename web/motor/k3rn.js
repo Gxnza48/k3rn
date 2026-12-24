@@ -14,8 +14,9 @@ const LETRAS = {
   lineas: { nombre: 'Líneas', rampa: '·-–=≡╪╬', signos: '─│┌┐└┘├┤┬┴┼═║╒╓╔╕╖╗╘╙╚╛╜' },
 };
 const BASE = { v: 1, nombre: 'Sin nombre', escena: 'etiqueta', c: ['#fff573', '#ff9e33', '#ff548f', '#cc9eff'], fondo: '#000000', atras: '#40404a',
-  vel: 1, giro: 1, escala: 1, x: 0, y: 0, inclina: 0, densidad: 14, brillo: .5, letras: 'codigo', capa: 'codigo', capaInt: .5, rayos: 0, glitch: 0, barrido: 1, volumen: .5, tinte: 0, texto: 'HOLA', img: '' };
-const RANGO = { vel: [0, 3], giro: [-3, 3], escala: [.4, 1.8], x: [-.6, .6], y: [-.4, .4], inclina: [-1, 1], densidad: [8, 36], brillo: [0, 1], capaInt: [0, 1], rayos: [0, 1], glitch: [0, 1], barrido: [0, 1], volumen: [0, 1], tinte: [0, 1] };
+  vel: 1, giro: 1, escala: 1, x: 0, y: 0, inclina: 0, densidad: 14, brillo: .5, letras: 'codigo', capa: 'codigo', capaInt: .5, rayos: 0, glitch: 0, barrido: 1, volumen: .5, tinte: 0, grosor: .1, relieve: 0, contorno: 0, angulo: 0, satura: 1, contraste: 1, aclara: 0, movim: 0, texto: 'HOLA', img: '' };
+const RANGO = { vel: [0, 3], giro: [-3, 3], escala: [.4, 1.8], x: [-.6, .6], y: [-.4, .4], inclina: [-1, 1], densidad: [8, 36], brillo: [0, 1], capaInt: [0, 1], rayos: [0, 1], glitch: [0, 1], barrido: [0, 1], volumen: [0, 1], tinte: [0, 1], grosor: [0, 1], relieve: [0, 1], contorno: [0, 1], angulo: [-1, 1], satura: [0, 2], contraste: [.5, 2], aclara: [-1, 1], movim: [0, 4] };
+const DE_IMAGEN = ['volumen', 'tinte', 'grosor', 'relieve', 'contorno', 'angulo', 'satura', 'contraste', 'aclara', 'movim'];
 
 // Imagen de un fondo: base64 de [1, ancho, alto] y dos bytes por pixel (rgb de 5 bits y uno de "es objeto").
 // Es un formato propio y no un PNG para que nada de afuera pase por un decodificador, ni aca ni en la app nativa.
@@ -31,6 +32,7 @@ function normalizar(e) {
   if (Array.isArray(e.c)) for (let i = 0; i < 4; i++) if (hex(e.c[i])) o.c[i] = e.c[i].toLowerCase();
   for (const k of ['fondo', 'atras']) if (hex(e[k])) o[k] = e[k].toLowerCase();
   for (const k in RANGO) if (Number.isFinite(e[k])) o[k] = Math.round(Math.min(RANGO[k][1], Math.max(RANGO[k][0], e[k])) * 1000) / 1000;
+  o.movim = Math.round(o.movim);
   if (Object.hasOwn(LETRAS, String(e.letras))) o.letras = e.letras;
   if (CAPAS.includes(e.capa)) o.capa = e.capa;
   const limpio = (s, n) => s.replace(/[\u0000-\u001f\u007f<>"'`]/g, m => (n === 14 && m >= ' ' ? m : '')).slice(0, n);
@@ -193,7 +195,7 @@ class Motor {
   _escena(cfg, destino) { const D = this.din; const forma = cfg.escena === 'texto' || cfg.escena === 'imagen'; if (forma) cfg.img ? this._imagen(cfg.img) : this._texto(cfg.texto); this._tx(0, null); this._tx(1, null); this._tx(2, null); this._tx(3, forma ? this.txT : null);
     this._pase(this.programa(cfg.escena), destino, this.gx, this.gy, (u, gl) => { const f = (k, ...v) => u[k] && gl['uniform' + v.length + 'f'](u[k], ...v);
       f('uRes', this.W, this.H); f('uCelda', this.cw, this.ch); f('uGrilla', this.gx, this.gy); f('uN', this.N); f('uT', this.t); f('uTg', this.tg); f('uPos', cfg.x + D.x, cfg.y + D.y); f('uEscala', cfg.escala * D.escala); f('uIncl', cfg.inclina); f('uMouse', ...D.mouse);
-      f('uCapaInt', cfg.capaInt); f('uRayos', cfg.rayos); f('uGlitch', cfg.glitch); f('uBarrido', cfg.barrido); f('uKern', D.kern); f('uVolumen', cfg.volumen); f('uTinte', cfg.tinte); cfg.c.forEach((c, i) => f('uC' + i, ...rgb(c))); f('uAtras', ...rgb(cfg.atras)); if (u.uCapa) gl.uniform1i(u.uCapa, CAPAS.indexOf(cfg.capa));
+      f('uCapaInt', cfg.capaInt); f('uRayos', cfg.rayos); f('uGlitch', cfg.glitch); f('uBarrido', cfg.barrido); f('uKern', D.kern); for (const k of DE_IMAGEN) f('u' + k[0].toUpperCase() + k.slice(1), cfg[k]); cfg.c.forEach((c, i) => f('uC' + i, ...rgb(c))); f('uAtras', ...rgb(cfg.atras)); if (u.uCapa) gl.uniform1i(u.uCapa, CAPAS.indexOf(cfg.capa));
       if (u.uTexto) { gl.uniform1i(u.uTexto, 3); f('uTextoTam', ...this.txTam); } if (u.uHora) { const d = new Date(), h = d.getHours(), m = d.getMinutes(); gl.uniform4i(u.uHora, h / 10 | 0, h % 10, m / 10 | 0, m % 10); } }); }
   dibujar() { const gl = this.gl, T = this.tex, mez = this.previa && this.mz < 1; this._atlas(); this._escena(this.cfg, T[0][1]); let cel = T[0][0];
     if (mez) { this._escena(this.previa, T[1][1]); this._tx(3, null); this._tx(0, T[1][0]); this._tx(1, T[0][0]); for (const n of [0, 1]) { gl.activeTexture(gl.TEXTURE0 + n); gl.generateMipmap(gl.TEXTURE_2D); } this._pase(this.pM, T[2][1], this.gx, this.gy, (u, q) => { q.uniform1i(u.uA, 0); q.uniform1i(u.uB, 1); q.uniform1f(u.uM, this.mz); q.uniform1f(u.uT, this.t); }); cel = T[2][0]; }
@@ -211,5 +213,5 @@ class Motor {
 }
 // Imagen fija a la resolucion que se pida.
 function foto(cfg, ancho, alto, t = 27.9, tg = .35, tipo = 'image/png') { const c = document.createElement('canvas'), m = new Motor(c, cfg, { ancho, alto, t, tg, conservar: true }); m.dibujar(); return new Promise(r => c.toBlob(b => { m.destruir(); r(b); }, tipo, .9)); }
-g.K3RN = { ESCENAS: ESC, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA } };
+g.K3RN = { ESCENAS: ESC, DE_IMAGEN, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA } };
 })(window);

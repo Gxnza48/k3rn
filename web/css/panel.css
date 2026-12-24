@@ -11,3 +11,4 @@
 .panel .inactivo{opacity:.38;pointer-events:none}
 .panel .subir{width:100%;min-height:52px;border:1px dashed #77736b;border-radius:7px;background:none;cursor:pointer;font-weight:640;font-size:16px}.panel .subir:hover{border-color:var(--c1);border-style:solid}.panel .nota{margin:10px 0 6px;font-size:14px;line-height:1.45;color:var(--gris)}.panel input[type=file][hidden]{display:none}
 body.soltar::after{content:'Suelta la imagen';position:fixed;inset:12px;z-index:99;display:grid;place-items:center;border:2px dashed var(--c1);border-radius:12px;background:rgba(0,0,0,.82);font-weight:800;font-size:clamp(30px,5vw,64px);pointer-events:none}
+.panel .subir.chica{min-height:42px;margin-top:10px;border-style:solid;border-color:#3b3935;font-size:14px;font-weight:560}

@@ -10,7 +10,7 @@ function poner(c, dur = 0) { cfg = K.normalizar(c); m && m.poner(cfg, dur); pane
     if (cfg.img) try { localStorage.setItem('k3rn-img', JSON.stringify(cfg)); } catch { } history.replaceState(null, '', cfg.img ? '/estudio?img' : '/estudio?c=' + K.codificar(cfg)); }, 300); $('abrir').href = cfg.img ? '#' : 'k3rn://fondo/' + K.codificar(cfg); }
 poner(cfg); base.onchange = () => { const f = F.find(f => f.id === base.value); if (f) { recordar('*'); poner(f, .7); } };
 $('azar').onclick = () => panel.azar(); $('deshacer').onclick = () => { const c = pila.pop(); ultima = ''; if (c) poner(c, .3); $('deshacer').disabled = !pila.length; }; $('nombre').oninput = e => { recordar('nombre'); poner({ ...cfg, nombre: e.target.value }); };
-let tA; const avisar = t => { $('aviso').textContent = t; clearTimeout(tA); tA = setTimeout(() => { $('aviso').textContent = ''; }, 6000); };
+let tA; const avisar = (t, ms = 6000) => { $('aviso').textContent = t; clearTimeout(tA); tA = setTimeout(() => { $('aviso').textContent = ''; }, ms); };
 const bajar = (b, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }, nom = () => cfg.nombre.replace(/[^\p{L}\p{N} _.-]/gu, '').trim() || 'fondo';
 $('archivo').onclick = () => { bajar(new Blob([JSON.stringify({ k3rn: 1, fondos: [cfg] }, null, 1)], { type: 'application/json' }), nom() + '.k3rn'); avisar('Archivo guardado. Ábrelo con doble clic.'); };
 $('copiar').onclick = async () => { if (cfg.img) return avisar('La imagen no entra en un enlace. Comparte el archivo .k3rn.'); try { await navigator.clipboard.writeText(location.origin + '/estudio?c=' + K.codificar(cfg)); avisar('Enlace copiado'); } catch { avisar('No pude copiar: el enlace está en la barra de direcciones.'); } };
@@ -19,7 +19,12 @@ $('video').onclick = async e => { const b = e.currentTarget, t0 = b.textContent,
   b.disabled = true; const c = document.createElement('canvas'); let r; try { r = new K.Motor(c, cfg, { ancho: 1920, alto: 1080, fps: 60, t: m ? m.t : 27.9, tg: m ? m.tg : 0 }); } catch { b.disabled = false; return avisar('No pude iniciar la grabación.'); }
   const g = new MediaRecorder(c.captureStream(60), { mimeType: tipo, videoBitsPerSecond: 24e6 }), p = []; g.ondataavailable = x => p.push(x.data); g.onstop = () => { r.destruir(); bajar(new Blob(p, { type: tipo }), nom() + (tipo.includes('mp4') ? '.mp4' : '.webm')); b.disabled = false; b.textContent = t0; m && m.andar(); avisar('Video guardado'); };
   m && m.parar(); r.andar(); g.start(500); for (let i = 10; i > 0; i--) { b.textContent = `Grabando, ${i} s`; await new Promise(x => setTimeout(x, 1000)); } g.stop(); };
-// Si el sistema no toma el enlace k3rn://, la pagina sigue con el foco: ahi se ofrece la descarga.
 $('subir').onclick = () => panel.elegirImg(); if (q.has('subir')) $('subir').focus();
-$('abrir').onclick = e => { if (cfg.img) { e.preventDefault(); $('archivo').click(); avisar('Se descargó el fondo. Ábrelo con doble clic y se carga en K3rn.'); return; } let salio = false; const f = () => { salio = true; }; addEventListener('blur', f, { once: true }); setTimeout(() => { removeEventListener('blur', f); if (!salio && !document.hidden) $('sin-app').showModal(); }, 1800); };
+// La web no puede saber si la app se abrio: el navegador pregunta primero. Por eso se ofrece la descarga al lado y no en un cartel que tape.
+const abriendo = () => { avisar('Abriendo K3rn. ¿No pasó nada?', 12000); const a = document.createElement('a'); a.href = '/#descargar'; a.textContent = 'Descarga la app'; $('aviso').append(a); };
+$('abrir').onclick = async e => { if (!cfg.img) return abriendo(); e.preventDefault();
+  // Una imagen pesa 43 KB y Windows corta los enlaces en 2 KB: va por el portapapeles y el enlace solo le avisa a la app que la tome.
+  try { await navigator.clipboard.writeText('K3RN1:' + JSON.stringify({ k3rn: 1, fondos: [cfg] })); } catch { $('archivo').click(); return avisar('Tu navegador no me dejó pasarlo directo. Se descargó el archivo: ábrelo con doble clic.'); }
+  abriendo(); location.href = 'k3rn://pegar'; };
+$('nombre').onblur = () => { $('nombre').value = cfg.nombre; };
 })();

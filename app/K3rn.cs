@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -190,7 +190,9 @@ static class K3rn {
 
   static void Abrir(string que) {
     if (ventana == null) { ventana = new Ventana(); ventana.Show(); ventana.Abrir(); } if (ventana.WindowState == FormWindowState.Minimized) ventana.WindowState = FormWindowState.Normal; ventana.Activate(); Win.SetForegroundWindow(ventana.Handle);
-    try { if (que.StartsWith("k3rn://", StringComparison.OrdinalIgnoreCase)) { string c = que.Substring(que.IndexOf("fondo/", StringComparison.OrdinalIgnoreCase) + 6).TrimEnd('/'); if (c.Length < 4000) ventana.Enviar(new Dic { { "t", "importar" }, { "codigo", c } }); }
+    try { if (que.StartsWith("k3rn://pegar", StringComparison.OrdinalIgnoreCase)) { // el Estudio deja ahi los fondos con imagen, que no entran en un enlace
+        string t = Clipboard.GetText(); if (t.StartsWith("K3RN1:") && t.Length < 200000) { ventana.Enviar(new Dic { { "t", "importar" }, { "texto", t.Substring(6) } }); Clipboard.Clear(); } else ventana.Enviar(new Dic { { "t", "importar" }, { "texto", "" } }); }
+      else if (que.StartsWith("k3rn://", StringComparison.OrdinalIgnoreCase)) { string c = que.Substring(que.IndexOf("fondo/", StringComparison.OrdinalIgnoreCase) + 6).TrimEnd('/'); if (c.Length < 4000) ventana.Enviar(new Dic { { "t", "importar" }, { "codigo", c } }); }
       else if (que.EndsWith(".k3rn", StringComparison.OrdinalIgnoreCase) && File.Exists(que) && new FileInfo(que).Length < 5000000) ventana.Enviar(new Dic { { "t", "importar" }, { "texto", File.ReadAllText(que) } }); } catch (Exception e) { Log("importar: " + e.Message); }
   }
   public static void CerroVentana() { ventana = null; }
