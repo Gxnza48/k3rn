@@ -173,12 +173,14 @@ class Motor {
   // Termino de compilar? Firefox no tiene KHR_parallel_shader_compile y preguntarle por el programa lo congela: ahi se mira una marca puesta en la cola, detras de la compilacion.
   _hecho(P) { const gl = this.gl; if (P.u) return true; if (this.par) return gl.getProgramParameter(P.p, this.par.COMPLETION_STATUS_KHR); if (!P.f) return true; if (gl.getSyncParameter(P.f, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(P.f); P.f = null; return true; }
   _u(P) { if (P.u) return P.u; const gl = this.gl; if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { const m = P.sh.map(h => gl.getShaderInfoLog(h)).join('') + gl.getProgramInfoLog(P.p); throw new Error('shader: ' + m); }
-    P.u = {}; const n = gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(P.p, i), k = a.name.replace('[0]', ''); P.u[k] = gl.getUniformLocation(P.p, a.name); } return P.u; }
+    P.u = {}; const n = gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(P.p, i), k = a.name.replace('[0]', ''); P.u[k] = gl.getUniformLocation(P.p, a.name); } P.sh.forEach(h => gl.deleteShader(h)); P.sh = []; return P.u; }
   programa(id) { if (this.cpu) return this.cpu.programa(id); return this.progs[id] || (this.progs[id] = this._prog(fuente(id))); }
   // true cuando el shader ya compilo: evita el tiron de compilar en pleno scroll.
   listo(id) { if (this.cpu) return this.cpu.listo(id); if (this.perdido) return false; return this._hecho(this.programa(id)); }
   // Todo lo necesario para el proximo cuadro ya compilo? Las fotos (con ancho fijo) si esperan.
-  _pronto() { if (this.perdido) return false; if (this.o.ancho || this.armado) return true; return this.armado = !!([this.pH, this.pF, this.pM].every(P => this._hecho(P)) && this.listo(this.cfg.escena)); }
+  _pronto() { if (this.perdido) return false; if (this.o.ancho) return true; this.armado = this.armado || [this.pH, this.pF, this.pM].every(P => this._hecho(P)); return this.armado && this.listo(this.cfg.escena); }
+  // Cada fondo distinto deja su shader en la placa. Quien pasa por muchos (la galeria) pide guardar solo los ultimos: con cien acumulados el navegador se quedaba sin memoria.
+  _olvida() { const max = this.o.guarda; if (!max || !this.gl) return; const usa = [this.cfg.escena, this.previa && this.previa.escena], l = Object.keys(this.progs); for (const id of l) { if (Object.keys(this.progs).length <= max) return; if (usa.includes(id)) continue; const P = this.progs[id]; P.f && this.gl.deleteSync(P.f); P.f = null; P.u = P.u || {}; P.sh.forEach(h => this.gl.deleteShader(h)); this.gl.deleteProgram(P.p); delete this.progs[id]; } }
   medir(fuerza) {
     const d = Math.min(g.devicePixelRatio || 1, this.o.dpr) * [1, .75, .55][this.nivel]; let W = this.o.ancho || Math.max(2, Math.round(this.cv.clientWidth * d)), H = this.o.alto || Math.max(2, Math.round(this.cv.clientHeight * d));
     const base = this.o.densidad || this.cfg.densidad; let ch = Math.max(this.o.celdaMin * d, base * Math.max(H / 1080, this.o.ancho ? 0 : .55)); if (this.cpu) [W, H, ch] = this.cpu.tam(W, H, ch); ch = Math.max(5, Math.round(ch)); const cw = Math.max(3, Math.round(ch * .5714));
@@ -236,7 +238,7 @@ class Motor {
   andar() { if (this.activo) return; this.activo = true; this.antes = NaN; this.malos = 0; this.ult = performance.now(); this.raf = requestAnimationFrame(this._bucle); }
   parar() { this.activo = false; cancelAnimationFrame(this.raf); }
   // Cambia de fondo; con dur > 0 los caracteres se disuelven de uno a otro.
-  poner(cfg, dur = 0) { cfg = normalizar(cfg); if (dur > 0) { this.previa = this.mz < 1 && this.mz < .5 && this.previa ? this.previa : this.cfg; this.mz = 0; this.dur = dur; } else { this.previa = null; this.mz = 1; } this.cfg = cfg; this.programa(cfg.escena); this.medir(); if (!this.activo && dur === 0) this.dibujar(); }
+  poner(cfg, dur = 0) { cfg = normalizar(cfg); if (dur > 0) { this.previa = this.mz < 1 && this.mz < .5 && this.previa ? this.previa : this.cfg; this.mz = 0; this.dur = dur; } else { this.previa = null; this.mz = 1; } this.cfg = cfg; if (this.o.guarda && this.gl && this.progs[cfg.escena]) { const P = this.progs[cfg.escena]; delete this.progs[cfg.escena]; this.progs[cfg.escena] = P; } this.programa(cfg.escena); this._olvida(); this.medir(); if (!this.activo && dur === 0) this.dibujar(); }
   destruir() { this.parar(); this.muerto = true; if (this.cpu) this.cpu.cerrar(); else this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
 // Imagen fija a la resolucion que se pida.

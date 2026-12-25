@@ -21,3 +21,6 @@ input[type=range]::-moz-range-track{height:4px;background:linear-gradient(90deg,
 /* Windows apaga «efectos de animacion» en muchos equipos por rendimiento, y ahi la pagina entera quedaba quieta. Se frena solo si la persona toca Pausar. */
 .quieto *,.quieto *::before,.quieto *::after{transition-duration:.01ms!important;animation:none!important}
 select{appearance:none;padding-right:34px!important;background-image:linear-gradient(45deg,transparent 50%,var(--tinta) 50%),linear-gradient(-45deg,transparent 50%,var(--tinta) 50%)!important;background-size:6px 6px!important;background-position:right 18px center,right 12px center!important;background-repeat:no-repeat!important}
+
+/* Las barras de los paneles, finas y del color de la pagina en vez de la gris del sistema. */
+html{scrollbar-color:#6d6a64 #0a0a0a}*{scrollbar-width:thin}

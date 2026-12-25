@@ -94,11 +94,22 @@ function preparar() { if (m.cpu) return; const libre = window.requestIdleCallbac
 requestAnimationFrame(cuadro);
 
 // --- Galeria: un unico motor que salta a la tarjeta que se esta mirando
-let mg, cg, en = null, esp; const mirar = a => { clearTimeout(esp); if (a === en) return; if (!a) { en = null; mg && mg.parar(); mg && mg.cv.remove(); return; }
-  esp = setTimeout(() => { en = a; const f = F[a.dataset.i]; try { if (!mg) { cg = document.createElement('canvas'); a.insertBefore(cg, a.lastChild); mg = new K3RN.Motor(cg, f, { dpr: 1.25, celdaMin: 6, fps: 50, t: 27.9, tg: .35 }); } else { a.insertBefore(mg.cv, a.lastChild); mg.t = 27.9; mg.tg = .35; mg.poner(f, 0); mg.medir(true); mg.dibujar(); } if (!quieto) mg.andar(); } catch { } }, 90); };
-muro.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') mirar(e.target.closest('a')); }); muro.addEventListener('pointerleave', () => mirar(null)); muro.addEventListener('focusin', e => mirar(e.target.closest('a')));
-if (matchMedia('(hover: none)').matches) { const io = new IntersectionObserver(v => { for (const x of v) if (x.isIntersecting) mirar(x.target); }, { rootMargin: '-46% 0px -46% 0px' }); $$('#muro a').forEach(a => io.observe(a)); }
-window.__k = { get m() { return m; }, geo };
+// Mientras la pagina se mueve no arranca ninguno: con el mouse quieto y la rueda girando pasan decenas de tarjetas por debajo, y
+// cada una compilaba su fondo (diez segundos trabada en una pasada). Al frenar, se anima la que quedo bajo el mouse.
+let mg, en = null, esp, rueda = 0, px = -1, py = -1, tacto = null;
+const mostrar = k => { k.cv.style.opacity = 1; };
+const mirar = a => { clearTimeout(esp); if (a === en) { if (en && mg && !quieto) mg.andar(); return; } if (en) { en = null; if (mg) { mg.parar(); mg.cv.remove(); } } if (!a) return;
+  esp = setTimeout(() => { en = a; const f = F[a.dataset.i]; try {
+    // El poster queda a la vista hasta que el fondo tiene su primer cuadro: nunca se ve un hueco negro.
+    if (!mg) { const c = document.createElement('canvas'); c.style.opacity = 0; a.insertBefore(c, a.lastChild); mg = new K3RN.Motor(c, f, { dpr: 1.25, celdaMin: 6, fps: 50, t: 27.9, tg: .35, guarda: 8, alVer: mostrar }); mg.dibujar(); }
+    else { mg.cv.style.opacity = 0; mg.visto = false; a.insertBefore(mg.cv, a.lastChild); mg.t = 27.9; mg.tg = .35; mg.poner(f, 0); }
+    if (!quieto) mg.andar(); } catch { } }, 90); };
+const bajoMouse = () => { if (tacto) return tacto; const e = px < 0 ? null : document.elementFromPoint(px, py); return e ? e.closest('#muro a') : null; };
+addEventListener('scroll', () => { clearTimeout(rueda); clearTimeout(esp); if (en && mg) mg.parar(); rueda = setTimeout(() => { rueda = 0; mirar(bajoMouse()); }, 170); }, { passive: true });
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { px = e.clientX; py = e.clientY; } }, { passive: true }); document.documentElement.addEventListener('pointerleave', () => { px = -1; });
+muro.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !rueda) mirar(e.target.closest('a')); }); muro.addEventListener('pointerleave', () => { if (!rueda) mirar(null); }); muro.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) mirar(e.target.closest('a')); });
+if (matchMedia('(hover: none)').matches) { const io = new IntersectionObserver(v => { for (const x of v) { if (x.isIntersecting) tacto = x.target; else if (tacto === x.target) tacto = null; } }, { rootMargin: '-46% 0px -46% 0px' }); $$('#muro a').forEach(a => io.observe(a)); }
+window.__k = { get m() { return m; }, get mg() { return mg; }, geo };
 })();
 
 // macOS bloquea la primera apertura sin explicar como seguir: los pasos aparecen junto con la descarga.
