@@ -4,7 +4,7 @@
 (function (g) {
 'use strict';
 const ESC = g.K3RN_ESCENAS;
-const CAPAS = ['nada', 'codigo', 'lluvia', 'ondas', 'estrellas', 'puntos'];
+const CAPAS = ['nada', 'codigo', 'lluvia', 'ondas', 'estrellas', 'puntos', 'nieve'];
 const LETRAS = {
   codigo: { nombre: 'Código', rampa: '.,:;-~=+*ox%#&@$8BMW', signos: '01{}[]()<>/;=+*$&|!?#01:' },
   bloques: { nombre: 'Bloques', rampa: '·░▒▓█', signos: '▖▗▘▙▚▛▜▝▞▟░▒▓█▀▄▌▐▖▗▘▝▚▞' },
@@ -110,6 +110,7 @@ void main(){
       if(c>0.&&h1(cel.x*3.1+float(q)*13.)>.45) v=max(v,c*c*(q==0?.75:.4)+step(y,1.)*.55); } k=mix(uAtras,grad(.5+uv0.x*.55),.6); cod=1.; }
     else if(uCapa==3){ v=pow(.5+.5*sin(r*17.-uT*1.5),8.)*exp(-r*1.1); cod=1.; }
     else if(uCapa==4){ float x=h2(cel); v=step(.985,x)*(.4+.6*abs(sin(uT*1.4+x*900.))); }
+    else if(uCapa==6){ for(int q=0;q<3;q++){ float f=float(q),e=mix(34.,14.,f*.5); vec2 b=uv0*e+vec2(sin(uT*.5+f*2.)*.8+uT*.25,uT*(1.3+f*.5)),n=floor(b); if(h2(n+f*19.)>.80) v=max(v,smoothstep(.26+.06*f,.06,length(fract(b)-.5-(vec2(h2(n+3.),h2(n+8.))-.5)*.4))*(.45+.27*f)); } }
     else { v=step(mod(cel.x,8.),.5)*step(mod(cel.y,4.),.5)*(.45+.55*sin(uT*1.2+cel.x*.08+cel.y*.13)); }
     v*=uCapaInt*2.; col=k*v; den=v>.04?clamp(v*.7,.07,1.):0.; }
   if(fl>.045){ float yn=uv0.y+.5,asp=uRes.x/uRes.y,dir=h1(id+3.)-.5,x0=dir*asp*.95;

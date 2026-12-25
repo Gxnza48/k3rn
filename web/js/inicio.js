@@ -5,10 +5,13 @@ const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), tramo = (p, a, b) 
 const estudio = f => '/estudio?f=' + (f.id && por(f.id) ? f.id : '') , enlace = c => '/estudio?c=' + K3RN.codificar(c);
 
 // --- Contenido
-const DEST = ['horizonte', 'cordillera', 'memento', 'galaxia', 'tormenta', 'doble-helice', 'fogon', 'hipercubo', 'mar-nocturno', 'donut', 'tunel', 'pulsar'].map(por);
+// En las fiestas (8 de diciembre a 6 de enero) nieva sobre el titulo y el indice arranca con los navidenos. Despues se apaga solo.
+const hoy = new Date(), md = (hoy.getMonth() + 1) * 100 + hoy.getDate(), fiestas = md >= 1208 || md <= 106;
+const DEST = [...(fiestas ? ['nevada', 'regalo'] : ['eclipse', 'medusas']), 'horizonte', 'pelota', 'cordillera', 'memento', 'galaxia', 'guitarra', 'tormenta', 'fogon', 'robot', 'mar-nocturno', 'donut', 'pulsar'].map(por);
 const lista = $('#lista'); DEST.forEach(f => { const li = document.createElement('li'); li.textContent = f.nombre; lista.append(li); }); const items = [...lista.children];
 $('#indice').style.height = `calc(100vh + ${DEST.length * (movil ? 34 : 48)}vh)`;
 const muro = $('#muro'); F.forEach((f, i) => { const a = document.createElement('a'), im = document.createElement('img'), s = document.createElement('span'); a.href = estudio(f); a.dataset.i = i; im.src = `/posters/${f.id}.webp`; im.alt = ''; im.loading = 'lazy'; im.width = 960; im.height = 600; s.textContent = f.nombre; a.append(im, s); muro.append(a); });
+const tarjetas = [...muro.children]; for (const g of ['Todos', ...Object.keys(K3RN_GRUPOS)]) { const b = document.createElement('button'), l = K3RN_GRUPOS[g]; b.type = 'button'; b.textContent = g; b.setAttribute('aria-pressed', !l); b.onclick = () => { $$('#filtros button').forEach(x => x.setAttribute('aria-pressed', x === b)); mirar(null); muro.classList.toggle('pocos', !!l); muro.replaceChildren(...(l ? tarjetas.filter(a => l.includes(F[a.dataset.i].id)) : tarjetas)); medir(); }; $('#filtros').append(b); }
 const TINTAS = [['Atardecer', ['#fff573', '#ff9e33', '#ff548f', '#cc9eff']], ['Menta', ['#d0ff8a', '#6be08f', '#1fb8b0', '#1f5fae']], ['Hielo', ['#ffffff', '#9fdcff', '#5a8cff', '#b06bff']], ['Brasa', ['#fff06b', '#ff9a1f', '#ff3d1f', '#8a0f2e']], ['Papel', ['#ffffff', '#e4e4ea', '#b4b4c4', '#70707f']]];
 const YM = movil ? .42 : 0, mio = { ...por('hola-mundo'), texto: 'tu nombre', c: TINTAS[0][1], capa: 'puntos', atras: '#3a3a44', x: 0, y: .02, escala: movil ? 1.02 : 1, nombre: 'Mi fondo' }; let mioVer = 0;
 TINTAS.forEach(([n, c], i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', i === 0); b.style.background = `linear-gradient(135deg,${c})`; b.onclick = () => { $$('.tintas button').forEach(x => x.setAttribute('aria-pressed', x === b)); mio.c = c; mioVer++; }; $('#tintas').append(b); });
@@ -23,11 +26,11 @@ $('#t-abrir').onclick = e => { e.currentTarget.href = enlace({ ...mio, escala: 1
 // --- Motor de fondo
 let m = null, dens = 13, clave = ''; const DB = movil ? 15 : 13;
 try { m = new K3RN.Motor($('#lienzo'), por('k3rn'), { zoom: true, dpr: movil ? 1.5 : 1.25, densidad: DB, t: 20, tg: 0 }); } catch (e) { document.documentElement.classList.add('sin-gl'); console.warn(e.message); }
-const HERO = { ...por('k3rn'), y: movil ? .4 : .13, escala: movil ? .95 : .9 }, CIERRE = { ...HERO, y: movil ? .3 : .15 };
+const HERO = { ...por('k3rn'), ...(fiestas ? { capa: 'nieve', atras: '#8f98b0', capaInt: .34 } : {}), y: movil ? .4 : .13, escala: movil ? .95 : .9 }, CIERRE = { ...HERO, y: movil ? .3 : .15 };
 const tinta = c => c.forEach((v, i) => document.documentElement.style.setProperty('--c' + i, v));
 function poner(k, cfg, dur) { if (k === clave || !m) return; if (dur > 0 && !m.listo(cfg.escena)) return; clave = k; m.poner(cfg, quieto ? 0 : dur); tinta(cfg.c); }
 
-const sec = Object.fromEntries(['hero', 'indice', 'galeria', 'toque', 'escenario', 'descargar', 'dudas'].map(i => [i, document.getElementById(i)])); let geo = {}, vh = innerHeight, y = scrollY, ys = scrollY, mx = 0, my = 0, tx = 0, ty = 0;
+const sec = Object.fromEntries(['hero', 'indice', 'galeria', 'toque', 'imagen', 'escenario', 'descargar', 'dudas'].map(i => [i, document.getElementById(i)])); let geo = {}, vh = innerHeight, y = scrollY, ys = scrollY, mx = 0, my = 0, tx = 0, ty = 0;
 const medir = () => { vh = innerHeight; for (const k in sec) { const r = sec[k].getBoundingClientRect(); geo[k] = { t: r.top + scrollY, h: r.height }; } m && m.medir(); };
 addEventListener('resize', medir); addEventListener('load', medir); document.fonts?.ready.then(medir); new ResizeObserver(medir).observe(document.body); medir();
 addEventListener('scroll', () => { y = scrollY; }, { passive: true }); addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { tx = e.clientX / innerWidth * 2 - 1; ty = 1 - e.clientY / innerHeight * 2; } }, { passive: true });
@@ -37,10 +40,10 @@ let activo = -1;
 
 function cuadro() {
   requestAnimationFrame(cuadro); ys += (y - ys) * (quieto ? 1 : .14); if (Math.abs(y - ys) < .3) ys = y; mx += (tx - mx) * .06; my += (ty - my) * .06;
-  const medio = ys + vh * .5, tapado = (ys >= geo.galeria.t && ys + vh <= geo.galeria.t + geo.galeria.h) || (ys >= geo.escenario.t && ys + vh <= geo.escenario.t + geo.escenario.h) || ys >= geo.dudas.t;
+  const medio = ys + vh * .5, tapado = (ys >= geo.galeria.t && ys + vh <= geo.galeria.t + geo.galeria.h) || (ys >= geo.imagen.t && ys + vh <= geo.escenario.t + geo.escenario.h) || ys >= geo.dudas.t;
   if (m) { (tapado || document.hidden || quieto) ? m.parar() : m.andar(); const D = m.din; D.mouse = [mx * .55, my * .5]; D.x = D.y = 0; D.escala = 1; D.brillo = 1; D.giro = null; $('#lienzo').style.opacity = 1; const od = m.o.densidad;
     if (medio < geo.indice.t) { // Portada: kerning -> entrar en un caracter -> salir en otro lado
-      const p = P('hero'), k = suave(tramo(p, 0, .32)) * .62, z1 = tramo(p, .24, .5), z2 = tramo(p, .66, .9), z = p < .58 ? Math.pow(20, suave(z1)) : Math.pow(20, 1 - suave(z2)); m.o.densidad = DB; D.kern = k; D.zoom = quieto ? 1 : z;
+      const p = P('hero'), k = suave(tramo(p, 0, .32)) * .62, z1 = tramo(p, .24, .5), z2 = tramo(p, .66, .9), z = p < .58 ? Math.pow(20, suave(z1)) : Math.pow(20, 1 - suave(z2)); m.o.densidad = DB; D.kern = k; if (p > .3) m.programa(DEST[0].escena); D.zoom = quieto ? 1 : z;
       const N = m.N / m.W * innerWidth, fz = 1.5 / 4.83 * N * HERO.escala, cx = innerWidth / 2, cy = vh / 2 - HERO.y * N; D.foco = p < .58 ? [(cx + (-.48 * (1 + k) + .06) * fz) / innerWidth, (cy - .07 * fz) / vh] : [.5, .53]; if (p < .58) D.mouse = [mx * .55 * (1 - z1), my * .5 * (1 - z1)];
       if (p < .58) poner('hero', HERO, clave === '' || clave === 'horizonte-h' ? 0 : .8); else poner('horizonte-h', por('horizonte'), clave === 'hero' ? 0 : .8);
       $('#lienzo').style.opacity = 1 - .72 * tramo(p, .42, .5) * (1 - tramo(p, .64, .74)); ver(pie, 1 - tramo(p, .05, .16), -80 * tramo(p, .05, .18)); ver(f1, tramo(p, .46, .51) * (1 - tramo(p, .62, .67)), 0); ver(f2, tramo(p, .86, .93), 0); }
@@ -50,7 +53,7 @@ function cuadro() {
     else if (medio < geo.escenario.t + geo.escenario.h * .4) { m.o.densidad = dens; D.zoom = 1; D.y = YM; if (clave.startsWith('mio-') && clave !== 'mio-' + mioVer) { clave = 'mio-' + mioVer; m.poner(mio, 0); tinta(mio.c); } else poner('mio-' + mioVer, mio, .8); if (!m.listo('texto')) m.programa('texto'); }
     else { m.o.densidad = DB; D.zoom = 1; D.kern = quieto ? 0 : 1.1 * (1 - suave(lim((ys + vh * .9 - geo.descargar.t) / (geo.descargar.h * .8)))); poner('cierre', CIERRE, .8); }
     if (od !== m.o.densidad) m.medir(); }
-  escenario();
+  escenario(); conImagen();
 }
 
 // --- Dos pantallas, un juego y el protector
@@ -58,6 +61,23 @@ let m1, m2, paso = -1, gpu = 7; function escenario() { const g = geo.escenario, 
   if (!m1) { try { const o = { dpr: 1.25, celdaMin: movil ? 5 : 7, fps: 40 }; m1 = new K3RN.Motor($('#m1'), por('etiqueta'), { ...o, tg: 0 }); m2 = new K3RN.Motor($('#m2'), por('tormenta'), { ...o, t: 27.9, tg: 0 }); } catch { return; } }
   const p = P('escenario'), n = p < .34 ? 0 : p < .68 ? 1 : 2, jugando = n === 1; if (n !== paso) { paso = n; $$('.pasos>div').forEach((d, i) => d.classList.toggle('va', i === n)); $('#juego').classList.toggle('va', jugando); $('#clave').classList.toggle('va', n === 2); m1.poner(por(n === 2 ? 'galaxia' : 'etiqueta'), quieto ? 0 : .7); }
   (jugando || quieto || document.hidden) ? (m1.parar(), m2.parar()) : (m1.andar(), m2.andar()); const meta = jugando ? 0 : 7; gpu += (meta - gpu) * .09; if (Math.abs(meta - gpu) < .4) gpu = meta; const s = Math.round(gpu) + ' %'; if ($('#gpu').textContent !== s) $('#gpu').textContent = s; }
+
+// --- Imagen propia: el mismo conversor del Estudio. Los ejemplos son emojis del sistema, dibujados en un lienzo.
+let mi = null, cImg = null; const vista = $('#i-vista'), avisa = t => { $('#i-aviso').textContent = t; }, PRUEBA = $('#i-aviso').textContent;
+const cfgImg = (img, nombre) => ({ ...por('etiqueta'), id: undefined, nombre, escena: 'imagen', img, densidad: movil ? 9 : 10, capa: fiestas ? 'nieve' : 'puntos', atras: fiestas ? '#6f7890' : '#33333c', brillo: .45, relieve: .3, volumen: .6, movim: 0 });
+function usarImg(fuente, nombre) { let r = { img: null }; try { r = K3RN.convertir(fuente, .14); } catch { } if (!r.img) return avisa('No encontré un objeto en esa imagen. Prueba con otra, mejor si tiene fondo liso.'); cImg = cfgImg(r.img, nombre); if (mi) { mi.poner(cImg, quieto ? 0 : .6); quieto && mi.dibujar(); } return true; }
+const deEmoji = e => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 360; x.font = '260px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(e, 180, 190); return c; };
+const EJ = [...(fiestas ? [['🎅', 'Papá Noel'], ['🦌', 'Reno']] : [['🦁', 'León'], ['🚀', 'Cohete']]), ['🍕', 'Pizza'], ['🐙', 'Pulpo'], ['🍔', 'Hamburguesa'], ['🐸', 'Rana']], marcar = b => $$('#i-prueba button').forEach(x => x.setAttribute('aria-pressed', x === b));
+EJ.forEach(([e, n], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', !i); b.onclick = () => { if (usarImg(deEmoji(e), n)) { marcar(b); avisa(PRUEBA); } }; $('#i-prueba').append(b); });
+async function deArchivo(f) { if (!f) return; if (!/^image[/]/.test(f.type) || f.size > 40e6) return avisa('Ese archivo no es una imagen que pueda leer.'); avisa('Convirtiendo'); try { const b = await createImageBitmap(f), ok = usarImg(b, f.name.replace(/[.][^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 40) || 'Mi imagen'); b.close(); if (ok) { marcar(null); avisa('Listo. En el Estudio le cambias volumen, colores y movimiento.'); } } catch { avisa('No pude leer esa imagen.'); } }
+$('#i-elegir').onclick = () => $('#i-archivo').click(); $('#i-archivo').onchange = e => { deArchivo(e.target.files[0]); e.target.value = ''; };
+$('#i-abrir').onclick = () => { if (!cImg && !usarImg(deEmoji(EJ[0][0]), EJ[0][1])) return; try { localStorage.setItem('k3rn-img', JSON.stringify(cImg)); location.href = '/estudio?img'; } catch { location.href = '/estudio?subir'; } };
+// Se puede soltar en cualquier parte de la pagina: sin esto, el navegador se iba de la web para abrir el archivo.
+addEventListener('dragover', e => { if ([...e.dataTransfer.items].some(i => i.kind === 'file')) { e.preventDefault(); vista.classList.add('encima'); } }); addEventListener('dragleave', e => { if (!e.relatedTarget) vista.classList.remove('encima'); });
+addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); vista.classList.remove('encima'); vista.scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' }); deArchivo(f); });
+function conImagen() { const g = geo.imagen; if (ys + vh * 1.3 < g.t || ys > g.t + g.h) { mi && mi.parar(); return; } if (mi === false) return;
+  if (!mi) { if (!cImg) usarImg(deEmoji(EJ[0][0]), EJ[0][1]); try { mi = new K3RN.Motor($('#i-lienzo'), cImg || por('regalo'), { dpr: 1.25, celdaMin: 6, fps: 60, t: 27.9, tg: 0 }); mi.dibujar(); } catch { mi = false; return; } }
+  quieto || document.hidden ? mi.parar() : mi.andar(); }
 requestAnimationFrame(cuadro);
 
 // --- Galeria: un unico motor que salta a la tarjeta que se esta mirando

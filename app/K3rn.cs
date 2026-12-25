@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.5.1.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.6.0.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -203,7 +203,7 @@ static class K3rn {
     foreach (Fondo f in fondos) f.L = Pinta.Agregar(f.Handle, f.P.S.Bounds.Width, f.P.S.Bounds.Height); foreach (Fondo f in fondos) f.Mandar(); Pinta.Andar(); return true; }
   static bool enProtector; static int Fps { get { return Math.Min(240, Math.Max(10, Config.Num("fps", 30))); } }
   static void Bandeja() {
-    ContextMenuStrip m = new ContextMenuStrip(); m.Items.Add("Abrir K3rn", null, delegate { Abrir(""); }); mPausa = new ToolStripMenuItem("Pausar fondos") { CheckOnClick = true }; mPausa.Click += delegate { manual = mPausa.Checked; Revisar(); }; m.Items.Add(mPausa); m.Items.Add(new ToolStripSeparator()); m.Items.Add("Salir", null, delegate { Salir(); });
+    ContextMenuStrip m = new ContextMenuStrip(); m.Items.Add("Abrir K3rn", null, delegate { Abrir(""); }); mPausa = new ToolStripMenuItem("Pausar fondos") { CheckOnClick = true }; mPausa.Click += delegate { manual = mPausa.Checked; Revisar(); }; m.Items.Add(mPausa); m.Items.Add("Cambiar fondos ahora", null, delegate { Cambiar(); }); m.Items.Add(new ToolStripSeparator()); m.Items.Add("Salir", null, delegate { Salir(); });
     bandeja = new NotifyIcon { Icon = Icono, Text = "K3rn", Visible = true, ContextMenuStrip = m }; bandeja.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Abrir(""); };
   }
   // Una sola instancia: la segunda (doble clic, archivo .k3rn, enlace k3rn://) le pasa el encargo a la primera.
@@ -221,7 +221,7 @@ static class K3rn {
   public static void CerroVentana() { ventana = null; }
 
   static Dic Estado() { List<object> l = new List<object>(); foreach (Pantalla p in pantallas) l.Add(new Dic { { "id", p.Id }, { "nombre", p.Nombre }, { "x", p.S.Bounds.X }, { "y", p.S.Bounds.Y }, { "ancho", p.S.Bounds.Width }, { "alto", p.S.Bounds.Height }, { "principal", p.S.Primary }, { "fondo", Config.FondoDe(p) } });
-    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "version", Novedad.Mia }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "fps", Config.Num("fps", 30) },
+    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "version", Novedad.Mia }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "favoritos", Favoritos() }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "fps", Config.Num("fps", 30) }, { "cambio", Config.Num("cambio", 0) }, { "cambioDe", Config.Num("cambioDe", 0) },
       { "protector", string.Equals(e.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase) }, { "minutos", Math.Max(1, Entero(e.GetValue("ScreenSaveTimeOut"), 300) / 60) }, { "clave", (e.GetValue("ScreenSaverIsSecure") as string) == "1" } } } }; }
   static int Entero(object o, int d) { int n; return int.TryParse(o as string, out n) ? n : d; }
   static string Scr { get { return Path.Combine(Dir, "K3rn.scr"); } }
@@ -231,6 +231,8 @@ static class K3rn {
       case "hola": v.Lista(); v.Enviar(Estado()); break;
       case "poner": { string id = m["pantalla"] as string; foreach (Pantalla p in pantallas) if (id == "*" || p.Id == id) Config.Sub("fondos")[p.Id] = m["fondo"]; foreach (Fondo f in fondos) if (id == "*" || f.P.Id == id) f.Mandar(); Config.Guardar(); break; }
       case "mios": Config.D["mios"] = m["lista"]; Config.Guardar(); break;
+      case "favoritos": Config.D["favoritos"] = m["lista"]; Config.Guardar(); break;
+      case "cambiar": Cambiar(); break;
       case "ajustes": Ajustar((Dic)m["a"]); v.Enviar(Estado()); break;
       case "bloqueo": { byte[] png = Convert.FromBase64String((string)m["png"]); Task.Run(() => Decir(new Dic { { "t", "aviso" }, { "texto", Bloqueo(png) } })); break; } // tarda unos segundos: aparte, para no congelar la ventana
       case "buscar": Novedad.Buscar(); break;
@@ -244,7 +246,8 @@ static class K3rn {
       case "protector": PonerProtector((bool)x.Value); break;
       case "minutos": Win.SystemParametersInfo(0x0F, Math.Min(120, Math.Max(1, Convert.ToInt32(x.Value))) * 60, IntPtr.Zero, 3); break;
       case "clave": Win.SystemParametersInfo(0x77, (bool)x.Value ? 1 : 0, IntPtr.Zero, 3); break;
-      case "juego": case "bateria": case "fps": Config.Sub("ajustes")[x.Key] = x.Value; break; }
+      case "cambio": Config.D["cambiado"] = Ahora; Config.Sub("ajustes")[x.Key] = x.Value; break;
+      case "juego": case "bateria": case "cambioDe": case "fps": Config.Sub("ajustes")[x.Key] = x.Value; break; }
     Config.Guardar(); if (Pinta != null) Pinta.Fps = Fps; foreach (Fondo f in fondos) f.Mandar(); Revisar(); }
   // Antes de tocar el protector se guarda el que habia, para devolverlo igual al desactivarlo o desinstalar.
   static void PonerProtector(bool si) { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(ESCR)) { bool mio = string.Equals(k.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase); if (si == mio) return;
@@ -263,6 +266,20 @@ static class K3rn {
       firma = Firma(); bool nat = Puede(); Action crear = () => { foreach (Pantalla p in pantallas) fondos.Add(new Fondo(p, padre, iconos, nat)); }; if (nat) Escritorio.Hacer(crear); else crear(); if (padre == prog && papel != IntPtr.Zero) Win.SetWindowPos(papel, (IntPtr)1, 0, 0, 0, 0, 0x13); if (!nat || !Nativo()) { CoreWebView2Environment env = await Nucleo.Entorno(false); foreach (Fondo f in fondos.ToArray()) await f.Abrir(env); }
     } catch (Exception e) { Log("armar: " + e); } armando = false; }
 
+  // --- Cambio automatico de fondos
+  static double Ahora { get { return Math.Floor((DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds); } } static readonly Random azar = new Random();
+  static System.Collections.ArrayList ListaDe(string k) { object o; System.Collections.ArrayList l = new System.Collections.ArrayList(); if (Config.D.TryGetValue(k, out o) && o is System.Collections.IEnumerable && !(o is string)) foreach (object x in (System.Collections.IEnumerable)o) l.Add(x); return l; }
+  static System.Collections.ArrayList Favoritos() { return ListaDe("favoritos"); }
+  static string IdDe(object f) { Dic d = f as Dic; object i; return d != null && d.TryGetValue("id", out i) ? i as string ?? "" : ""; }
+  static void Cambiar() { try {
+      if (Cfg.Datos == null) LeerMotor(); Config.D["cambiado"] = Ahora; Dictionary<string, object> hay = new Dictionary<string, object>(); foreach (Dic f in (System.Collections.ArrayList)Cfg.Datos["fondos"]) hay[(string)f["id"]] = new Dic { { "id", f["id"] } };
+      List<string> de = new List<string>(hay.Keys); System.Collections.ArrayList mios = ListaDe("mios"); foreach (object o in mios) { Dic c = o as Dic; object u; if (c == null || !c.TryGetValue("uid", out u)) continue; Dic n = new Dic(c); n["id"] = "mio-" + u; hay["mio-" + u] = n; }
+      List<string> fav = new List<string>(); foreach (object x in Favoritos()) { string i = x as string; if (i != null && hay.ContainsKey(i)) fav.Add(i); } if (Config.Num("cambioDe", 0) == 1 && fav.Count > 0) de = fav;
+      // Ningun fondo sin guardar se pierde: antes de reemplazarlo pasa a Mios.
+      bool sumo = false; List<string> puestos = new List<string>(); foreach (Pantalla p in pantallas) { object f = Config.FondoDe(p); string i = IdDe(f); if (i != "" && hay.ContainsKey(i)) { puestos.Add(i); continue; } Dic c = f as Dic; if (c == null || !c.ContainsKey("escena")) continue; c = new Dic(c); c.Remove("id"); string clave = Json.Serialize(c); bool ya = false; foreach (object o in mios) { Dic x = o as Dic; if (x == null) continue; x = new Dic(x); x.Remove("uid"); if (Json.Serialize(x) == clave) ya = true; } if (ya) continue; c["uid"] = Guid.NewGuid().ToString("N").Substring(0, 14); mios.Insert(0, c); sumo = true; } if (sumo) Config.D["mios"] = mios;
+      List<string> usados = new List<string>(); foreach (Pantalla p in pantallas) { string antes = IdDe(Config.FondoDe(p)); List<string> l = de.FindAll(i => !puestos.Contains(i) && !usados.Contains(i)); if (l.Count == 0) l = de.FindAll(i => i != antes && !usados.Contains(i)); if (l.Count == 0) l = de.FindAll(i => i != antes); if (l.Count == 0) continue; string va = l[azar.Next(l.Count)]; usados.Add(va); Config.Sub("fondos")[p.Id] = hay[va]; }
+      Config.Guardar(); foreach (Fondo f in fondos) f.Mandar(); if (ventana != null) { Dic e = Estado(); e["cambio"] = true; ventana.Enviar(e); }
+    } catch (Exception e) { Config.D["cambiado"] = Ahora; Log("cambiar: " + e); } }
   static void Revisar() {
     if (fondos.Count == 0 || Saliendo || armando) return; List<Rectangle> tapan = new List<Rectangle>(), sinMarco = new List<Rectangle>();
     Win.EnumWindows((h, l) => { if (!Win.IsWindowVisible(h) || Win.IsIconic(h) || (Win.GetWindowLong(h, -20) & (0x20 | 0x80 | 0x80000)) != 0) return true; // overlays transparentes (Discord, AMD) no tapan
@@ -275,6 +292,7 @@ static class K3rn {
     // Nunca se rearma en medio de una partida: los juegos con resolucion estirada la cambian al entrar y la devuelven al salir.
     if (!juego && !bloqueada && !prot) { if (firma != Firma()) { Reiniciar(); return; } foreach (Fondo f in fondos) if (!Win.IsWindow(f.Handle)) { Reiniciar(); return; } }
     bool todo = manual || bloqueada || prot || (juego && Config.Si("juego", true)) || (Config.Si("bateria", false) && SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline);
+    int cada = Config.Num("cambio", 0); if (cada > 0 && !todo && !juego) { double u = 0; object cu; if (Config.D.TryGetValue("cambiado", out cu)) try { u = Convert.ToDouble(cu); } catch { } if (Ahora - u >= cada * 60 || Ahora < u) Cambiar(); }
     foreach (Fondo f in fondos) { Rectangle z = Win.Trabajo(f.P.S.Bounds); z.Inflate(-2, -2); bool t = false; foreach (Rectangle r in tapan) if (r.Contains(z)) t = true; f.Dormir(juego && t); f.Pausa(t || todo); } }
 
   static async void MostrarProtector() { try { enProtector = true; Cursor.Hide(); foreach (Pantalla p in Pantallas.Lista()) fondos.Add(new Fondo(p)); if (Nativo()) return;
