@@ -162,7 +162,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     func enviarEstado() { if lista { vista?.enviar(estado()) } }
     func estado() -> Dic {
         let p: [Dic] = NSScreen.screens.enumerated().map { i, s in ["id": s.clave, "nombre": s.localizedName, "x": s.frame.minX, "y": s.frame.minY, "ancho": Int(s.frame.width * s.backingScaleFactor), "alto": Int(s.frame.height * s.backingScaleFactor), "principal": i == 0, "fondo": Config.fondo(s)] }
-        return ["t": "estado", "version": Novedad.mia, "pantallas": p, "mios": Config.d["mios"] ?? [Any](), "favoritos": Config.d["favoritos"] ?? [Any](), "ajustes": ["inicio": SMAppService.mainApp.status == .enabled, "juego": Config.ajuste("juego", true), "bateria": Config.ajuste("bateria", false), "fps": Config.ajuste("fps", 30), "protector": Config.ajuste("protector", false), "minutos": Config.ajuste("minutos", 5), "cambio": Config.ajuste("cambio", 0), "cambioDe": Config.ajuste("cambioDe", 0), "clave": false] as Dic]
+        return ["t": "estado", "version": Novedad.mia, "pantallas": p, "mios": Config.d["mios"] ?? [Any](), "favoritos": Config.d["favoritos"] ?? [Any](), "ajustes": ["inicio": SMAppService.mainApp.status == .enabled, "juego": Config.ajuste("juego", true), "bateria": Config.ajuste("bateria", false), "fps": Config.ajuste("fps", 30), "protector": Config.ajuste("protector", false), "minutos": Config.ajuste("minutos", 5), "cambio": Config.ajuste("cambio", 0), "cambioDe": Config.ajuste("cambioDe", 0), "cambioGrupo": Config.ajuste("cambioGrupo", ""), "clave": false] as Dic]
     }
     func mensaje(_ m: Dic) {
         switch m["t"] as? String {
@@ -176,7 +176,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         case "ajustes":
             for (k, v) in m["a"] as? Dic ?? [:] {
                 if k == "inicio" { do { if v as? Bool == true { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { anotar("inicio: \(error)"); vista?.enviar(["t": "aviso", "texto": "macOS no lo permitió"]) } }
-                else if ["juego", "bateria", "fps", "protector", "minutos", "cambio", "cambioDe"].contains(k) { Config.poner(k, v); if k == "cambio" { Config.d["cambiado"] = Date().timeIntervalSince1970 } }
+                else if ["juego", "bateria", "fps", "protector", "minutos", "cambio", "cambioDe", "cambioGrupo"].contains(k) { Config.poner(k, v); if k == "cambio" { Config.d["cambiado"] = Date().timeIntervalSince1970 } }
             }
             Config.guardar(); fondos.forEach { $0.mandar() }; revisar(); enviarEstado()
         case "bloqueo":
@@ -194,10 +194,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
 
     // --- Cambio automatico de fondos. Igual que Cambiar en K3rn.cs.
     lazy var coleccion: [String] = { guard let d = try? Data(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("ui/motor/ids.json")) else { return [] }; return (try? JSONSerialization.jsonObject(with: d)) as? [String] ?? [] }()
+    lazy var grupos: [String: [String]] = { guard let d = try? Data(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("ui/motor/grupos.json")) else { return [:] }; return (try? JSONSerialization.jsonObject(with: d)) as? [String: [String]] ?? [:] }()
     @objc func cambiar() {
         Config.d["cambiado"] = Date().timeIntervalSince1970; var hay: [String: Dic] = [:]; for i in coleccion { hay[i] = ["id": i] }
         var mios = Config.d["mios"] as? [Dic] ?? []; for c in mios { if let u = c["uid"] as? String { var n = c; n["id"] = "mio-" + u; hay["mio-" + u] = n } }
-        let fav = (Config.d["favoritos"] as? [String] ?? []).filter { hay[$0] != nil }, de = Config.ajuste("cambioDe", 0) == 1 && !fav.isEmpty ? fav : coleccion
+        let fav = (Config.d["favoritos"] as? [String] ?? []).filter { hay[$0] != nil }, tema = grupos[Config.ajuste("cambioGrupo", "")] ?? [], cual = Config.ajuste("cambioDe", 0), de = cual == 1 && !fav.isEmpty ? fav : cual == 2 && !tema.isEmpty ? tema : coleccion
         // Ningun fondo sin guardar se pierde: antes de reemplazarlo pasa a Mios.
         var puestos: [String] = [], sumo = false
         for f in fondos { guard var c = Config.fondo(f.pantalla) as? Dic else { continue }; if let i = c["id"] as? String, hay[i] != nil { puestos.append(i); continue }; if c["escena"] == nil { continue }
@@ -298,8 +299,8 @@ enum Prueba {
         anotar("sigue abierta: " + (await js(u, "return document.getElementById('ver-d').textContent"))); try? Data("no actualizo".utf8).write(to: carpeta.appendingPathComponent("no-actualizo.txt")); NSApp.terminate(nil) } }
     static func correr(_ a: App) { Task { @MainActor in
         await espera(8); let f = a.fondos[0].vista; ve("webgl2", await js(f, "return !!window.K3RN_MOTOR") == "1", await js(f, "const g=document.createElement('canvas').getContext('webgl2'); return g ? g.getParameter(g.VERSION) : 'sin webgl2'"))
-        ve("tamano", true, await js(f, "return [innerWidth,innerHeight,devicePixelRatio,document.querySelector('canvas').width].join(' ')")); let u = a.vista!; for _ in 0..<40 { if await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "87" { break }; await espera(0.5) }
-        ve("miniaturas", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "87", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length"))
+        ve("tamano", true, await js(f, "return [innerWidth,innerHeight,devicePixelRatio,document.querySelector('canvas').width].join(' ')")); let u = a.vista!; for _ in 0..<40 { if await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "100" { break }; await espera(0.5) }
+        ve("miniaturas", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "100", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length"))
         ve("pantallas", await js(u, "return document.querySelector('#pantallas').innerText.length") != "0", await js(u, "return document.querySelector('#pantallas').innerText.replace(/\\n/g,' ')")); await foto(u, "app"); await pedir("con-ventana")
         let sc = await js(u, "const l=document.querySelector('.lado'), p=document.getElementById('panel'); l.scrollTop=300; p.scrollTop=300; const r=l.scrollTop+' '+p.scrollTop+' '+(l.clientHeight<innerHeight); l.scrollTop=0; p.scrollTop=0; return r"); ve("scroll", sc == "300 300 true", sc); await espera(0.8)
         _ = await js(u, "document.querySelector('.carta[data-id=donut]').dispatchEvent(new PointerEvent('pointerenter',{pointerType:'mouse'})); return 1"); await espera(1.5); let h0 = Int(await js(u, "return K3RN_HOVER.cuadros")) ?? 0; await espera(1); let h1 = Int(await js(u, "return K3RN_HOVER.cuadros")) ?? 0; ve("hover anima", h1 - h0 > 15, "\(h1 - h0) fps"); _ = await js(u, "document.querySelector('.carta[data-id=donut]').dispatchEvent(new PointerEvent('pointerleave')); return 1")
@@ -312,7 +313,7 @@ enum Prueba {
         ve("abrir desde el Estudio", await js(u, "return document.getElementById('llega-t').textContent").contains("portapapeles") && NSPasteboard.general.string(forType: .string) == nil, await js(u, "return document.getElementById('llega-t').textContent")); _ = await js(u, "document.getElementById('llega-no').click(); return 1")
         _ = await js(u, "document.querySelector('#mios .n').click(); const i=document.querySelector('#mios input'); i.value='Mi calavera'; i.blur(); return 1"); await espera(0.5); ve("renombrar", "\(Config.d["mios"] ?? "")".contains("Mi calavera"))
         _ = await js(u, "document.querySelector('.carta[data-id=donut] .f').click(); document.querySelector('.carta[data-id=eclipse] .f').click(); const b=document.getElementById('buscador'); b.value='calavera'; b.oninput(); return 1"); await espera(0.4); let nb = await js(u, "return [...document.querySelectorAll('#muro .carta')].filter(c=>!c.hidden).length"); ve("buscador", nb == "3", nb); _ = await js(u, "const b=document.getElementById('buscador'); b.value=''; b.oninput(); return 1")
-        ve("favoritos", (Config.d["favoritos"] as? [String]) == ["donut", "eclipse"]); Config.poner("cambioDe", 1); Config.poner("cambio", 15); Config.d["cambiado"] = 1.0; await espera(2.5); let ca = "\(Config.fondo(a.fondos[0].pantalla))"; ve("cambio automatico", ca.contains("donut") || ca.contains("eclipse"), await js(u, "return document.getElementById('nombre').value")); Config.poner("cambio", 0)
+        ve("favoritos", (Config.d["favoritos"] as? [String]) == ["donut", "eclipse"]); Config.poner("cambioDe", 1); Config.poner("cambio", 15); Config.d["cambiado"] = 1.0; await espera(2.5); let ca = "\(Config.fondo(a.fondos[0].pantalla))"; ve("cambio automatico", ca.contains("donut") || ca.contains("eclipse"), await js(u, "return document.getElementById('nombre').value")); Config.poner("cambioDe", 2); Config.poner("cambioGrupo", "Espacio"); a.cambiar(); await espera(1); let te = (Config.fondo(a.fondos[0].pantalla) as? Dic)?["id"] as? String ?? ""; ve("cambio por tema", a.grupos["Espacio"]?.contains(te) == true, te); Config.poner("cambio", 0)
         _ = await js(u, "document.getElementById('exportar').click(); return 1"); await espera(2); let des = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]; ve("exportar", ((try? FileManager.default.contentsOfDirectory(atPath: des.path)) ?? []).contains { $0.hasSuffix(".k3rn") })
         _ = await js(u, "document.getElementById('v-ajustes').click(); return 1"); await espera(0.6); await foto(u, "ajustes"); a.ventana?.performClose(nil); await espera(1.5); ve("cerrar libera la ventana", a.vista == nil)
         a.revisar(); await espera(1); var c0 = await cuadros(f); await espera(5); var c1 = await cuadros(f); ve("anima", c1 - c0 > 40, "\(Double(c1 - c0) / 5) fps, visible \(a.fondos[0].ventana.occlusionState.contains(.visible))"); await foto(f, "fondo"); await pedir("escritorio")

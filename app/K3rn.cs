@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.6.0.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -221,7 +221,7 @@ static class K3rn {
   public static void CerroVentana() { ventana = null; }
 
   static Dic Estado() { List<object> l = new List<object>(); foreach (Pantalla p in pantallas) l.Add(new Dic { { "id", p.Id }, { "nombre", p.Nombre }, { "x", p.S.Bounds.X }, { "y", p.S.Bounds.Y }, { "ancho", p.S.Bounds.Width }, { "alto", p.S.Bounds.Height }, { "principal", p.S.Primary }, { "fondo", Config.FondoDe(p) } });
-    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "version", Novedad.Mia }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "favoritos", Favoritos() }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "fps", Config.Num("fps", 30) }, { "cambio", Config.Num("cambio", 0) }, { "cambioDe", Config.Num("cambioDe", 0) },
+    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "version", Novedad.Mia }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "favoritos", Favoritos() }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "fps", Config.Num("fps", 30) }, { "cambio", Config.Num("cambio", 0) }, { "cambioDe", Config.Num("cambioDe", 0) }, { "cambioGrupo", Config.Aj("cambioGrupo", "") },
       { "protector", string.Equals(e.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase) }, { "minutos", Math.Max(1, Entero(e.GetValue("ScreenSaveTimeOut"), 300) / 60) }, { "clave", (e.GetValue("ScreenSaverIsSecure") as string) == "1" } } } }; }
   static int Entero(object o, int d) { int n; return int.TryParse(o as string, out n) ? n : d; }
   static string Scr { get { return Path.Combine(Dir, "K3rn.scr"); } }
@@ -247,7 +247,7 @@ static class K3rn {
       case "minutos": Win.SystemParametersInfo(0x0F, Math.Min(120, Math.Max(1, Convert.ToInt32(x.Value))) * 60, IntPtr.Zero, 3); break;
       case "clave": Win.SystemParametersInfo(0x77, (bool)x.Value ? 1 : 0, IntPtr.Zero, 3); break;
       case "cambio": Config.D["cambiado"] = Ahora; Config.Sub("ajustes")[x.Key] = x.Value; break;
-      case "juego": case "bateria": case "cambioDe": case "fps": Config.Sub("ajustes")[x.Key] = x.Value; break; }
+      case "juego": case "bateria": case "cambioDe": case "cambioGrupo": case "fps": Config.Sub("ajustes")[x.Key] = x.Value; break; }
     Config.Guardar(); if (Pinta != null) Pinta.Fps = Fps; foreach (Fondo f in fondos) f.Mandar(); Revisar(); }
   // Antes de tocar el protector se guarda el que habia, para devolverlo igual al desactivarlo o desinstalar.
   static void PonerProtector(bool si) { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(ESCR)) { bool mio = string.Equals(k.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase); if (si == mio) return;
@@ -275,6 +275,7 @@ static class K3rn {
       if (Cfg.Datos == null) LeerMotor(); Config.D["cambiado"] = Ahora; Dictionary<string, object> hay = new Dictionary<string, object>(); foreach (Dic f in (System.Collections.ArrayList)Cfg.Datos["fondos"]) hay[(string)f["id"]] = new Dic { { "id", f["id"] } };
       List<string> de = new List<string>(hay.Keys); System.Collections.ArrayList mios = ListaDe("mios"); foreach (object o in mios) { Dic c = o as Dic; object u; if (c == null || !c.TryGetValue("uid", out u)) continue; Dic n = new Dic(c); n["id"] = "mio-" + u; hay["mio-" + u] = n; }
       List<string> fav = new List<string>(); foreach (object x in Favoritos()) { string i = x as string; if (i != null && hay.ContainsKey(i)) fav.Add(i); } if (Config.Num("cambioDe", 0) == 1 && fav.Count > 0) de = fav;
+      object gr; if (Config.Num("cambioDe", 0) == 2 && ((Dic)Cfg.Datos["grupos"]).TryGetValue(Config.Aj("cambioGrupo", "") as string ?? "", out gr)) { de = new List<string>(); foreach (object x in (System.Collections.ArrayList)gr) de.Add((string)x); }
       // Ningun fondo sin guardar se pierde: antes de reemplazarlo pasa a Mios.
       bool sumo = false; List<string> puestos = new List<string>(); foreach (Pantalla p in pantallas) { object f = Config.FondoDe(p); string i = IdDe(f); if (i != "" && hay.ContainsKey(i)) { puestos.Add(i); continue; } Dic c = f as Dic; if (c == null || !c.ContainsKey("escena")) continue; c = new Dic(c); c.Remove("id"); string clave = Json.Serialize(c); bool ya = false; foreach (object o in mios) { Dic x = o as Dic; if (x == null) continue; x = new Dic(x); x.Remove("uid"); if (Json.Serialize(x) == clave) ya = true; } if (ya) continue; c["uid"] = Guid.NewGuid().ToString("N").Substring(0, 14); mios.Insert(0, c); sumo = true; } if (sumo) Config.D["mios"] = mios;
       List<string> usados = new List<string>(); foreach (Pantalla p in pantallas) { string antes = IdDe(Config.FondoDe(p)); List<string> l = de.FindAll(i => !puestos.Contains(i) && !usados.Contains(i)); if (l.Count == 0) l = de.FindAll(i => i != antes && !usados.Contains(i)); if (l.Count == 0) l = de.FindAll(i => i != antes); if (l.Count == 0) continue; string va = l[azar.Next(l.Count)]; usados.Add(va); Config.Sub("fondos")[p.Id] = hay[va]; }

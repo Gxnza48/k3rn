@@ -41,5 +41,7 @@ window.K3RN_PANEL = function (cont, cambia) {
   grupo('Escena', esc); vis.push(() => deModelo.forEach(e => e.classList.toggle('inactivo', K.ESCENAS[c.escena].tipo !== 'modelo')));
   const ver = () => { vis.forEach(f => f()); c.c.forEach((v, i) => document.documentElement.style.setProperty('--c' + i, v)); };
   const azar = () => { const r = a => a[Math.random() * a.length | 0], e = r(Object.keys(K.ESCENAS).filter(k => k !== 'k3rn' && k !== 'texto' && k !== 'imagen')); c = K.normalizar({ ...c, nombre: 'Sorpresa', escena: e, c: r(PALETAS), capa: K.ESCENAS[e].tipo === 'modelo' ? r(K.CAPAS) : 'nada', letras: Math.random() < .65 ? 'codigo' : r(Object.keys(K.LETRAS)), densidad: 10 + Math.random() * 9 | 0, brillo: .3 + Math.random() * .5, giro: .5 + Math.random(), glitch: Math.random() < .2 ? .6 : 0, rayos: Math.random() < .15 ? 1 : 0, ...nada, ...(Math.random() < .5 ? ESTILOS[r(Object.keys(ESTILOS))] : {}) }); ver(); cambia(c, '*'); };
-  return { poner(x) { c = K.normalizar(x); ver(); }, get cfg() { return c; }, azar, elegirImg };
+  // Mismo fondo, otra paleta: las de la lista y las de toda la coleccion. Deja fondo y efectos como estaban.
+  const tonos = () => { const l = [...PALETAS, ...(window.K3RN_FONDOS || []).filter(f => f.fondo[1] < '3').map(f => f.c)].filter(p => p.join() !== c.c.join()); pon('c', [...l[Math.random() * l.length | 0]]); };
+  return { tonos, poner(x) { c = K.normalizar(x); ver(); }, get cfg() { return c; }, azar, elegirImg };
 };

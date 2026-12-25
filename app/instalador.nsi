@@ -12,10 +12,10 @@ RequestExecutionLevel user
 ; combinacion de compresion solida, nsExec (ejecucion oculta) y System::Call. No volver a meterlos: cuestan 80 KB.
 SetCompressor zlib
 ManifestDPIAware true
-VIProductVersion "1.6.0.0"
+VIProductVersion "1.7.0.0"
 VIAddVersionKey "ProductName" "K3rn"
 VIAddVersionKey "FileDescription" "Instalador de K3rn"
-VIAddVersionKey "FileVersion" "1.6.0"
+VIAddVersionKey "FileVersion" "1.7.0"
 VIAddVersionKey "LegalCopyright" "K3rn"
 !define MUI_ICON "instalador.ico"
 !define MUI_UNICON "instalador.ico"
@@ -63,7 +63,7 @@ Section
   WriteRegStr HKCU "Software\Classes\K3rn.Fondo\DefaultIcon" "" "$INSTDIR\K3rn.exe,0"
   WriteRegStr HKCU "Software\Classes\K3rn.Fondo\shell\open\command" "" '"$INSTDIR\K3rn.exe" "%1"'
   WriteRegStr HKCU "${CLAVE}" "DisplayName" "K3rn"
-  WriteRegStr HKCU "${CLAVE}" "DisplayVersion" "1.6.0"
+  WriteRegStr HKCU "${CLAVE}" "DisplayVersion" "1.7.0"
   WriteRegStr HKCU "${CLAVE}" "Publisher" "K3rn"
   WriteRegStr HKCU "${CLAVE}" "DisplayIcon" "$INSTDIR\K3rn.exe"
   WriteRegStr HKCU "${CLAVE}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'

@@ -3,7 +3,9 @@
 /* Los acentos no son fijos: toman los colores del fondo que se esta viendo (js los actualiza). */
 @property --c0{syntax:'<color>';inherits:true;initial-value:#fff573}@property --c1{syntax:'<color>';inherits:true;initial-value:#ff9e33}
 @property --c2{syntax:'<color>';inherits:true;initial-value:#ff548f}@property --c3{syntax:'<color>';inherits:true;initial-value:#cc9eff}
-:root{color-scheme:dark;--negro:#000;--tinta:#f4f1ea;--gris:#a5a29b;--linea:#2b2a28;--placa:#0e0e0d;--fd:Anybody,'Arial Narrow',system-ui,sans-serif;--fm:Martian,Consolas,monospace;--m:max(20px,4.2vw);transition:--c0 .9s,--c1 .9s,--c2 .9s,--c3 .9s}
+:root{color-scheme:dark;--negro:#000;--tinta:#f4f1ea;--gris:#a5a29b;--linea:#2b2a28;--placa:#0e0e0d;--fd:Anybody,'Arial Narrow',system-ui,sans-serif;--fm:Martian,Consolas,monospace;--m:max(20px,4.2vw);--c0:#fff573;--c1:#ff9e33;--c2:#ff548f;--c3:#cc9eff}
+/* La transicion de color va en los pocos elementos que la muestran: puesta en :root recalculaba la pagina entera en cada cuadro. */
+input[type=range]{transition:--c1 .9s,--c3 .9s}.estrella svg{transition:color .9s}
 *{box-sizing:border-box;min-width:0}html{background:var(--negro)}
 body{margin:0;background:var(--negro);color:var(--tinta);font:400 17px/1.5 var(--fd);-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}ul{list-style:none}a{color:inherit}img,canvas{display:block;max-width:100%}button,input,select{font:inherit;color:inherit}
@@ -16,5 +18,6 @@ h1,h2{font-weight:750;font-stretch:88%;line-height:.98;letter-spacing:-.022em;te
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 input[type=range]{appearance:none;width:190px;height:44px;background:none;cursor:pointer}input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c1),var(--c3))}input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:30px;margin-top:-13px;border-radius:3px;background:var(--tinta)}
 input[type=range]::-moz-range-track{height:4px;background:linear-gradient(90deg,var(--c1),var(--c3))}input[type=range]::-moz-range-thumb{width:12px;height:30px;border:0;border-radius:3px;background:var(--tinta)}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation:none!important}}
+/* Windows apaga «efectos de animacion» en muchos equipos por rendimiento, y ahi la pagina entera quedaba quieta. Se frena solo si la persona toca Pausar. */
+.quieto *,.quieto *::before,.quieto *::after{transition-duration:.01ms!important;animation:none!important}
 select{appearance:none;padding-right:34px!important;background-image:linear-gradient(45deg,transparent 50%,var(--tinta) 50%),linear-gradient(-45deg,transparent 50%,var(--tinta) 50%)!important;background-size:6px 6px!important;background-position:right 18px center,right 12px center!important;background-repeat:no-repeat!important}

@@ -89,16 +89,31 @@ f('corona', 'Realeza', 'corona', 'fff6c0 ffc83d d9821f ff3d6b', { capa: 'puntos'
 f('circuito', 'Placa madre', 'circuito', 'f0ffd8 8dffb0 1fc48a 0f5a5a', { capa: 'nada', fondo: '#010806', brillo: .6, densidad: 10 }),
 f('eclipse', 'Eclipse', 'eclipse', 'ffffff ffd9a0 ff7a4d 7a2f8a', { capa: 'nada', brillo: .75, densidad: 10 }),
 f('medusas', 'Medusas', 'medusas', 'fff0ff ff9ee8 8a6bff 1f4fb8', { capa: 'nada', fondo: '#01030f', brillo: .7, densidad: 10 }),
+f('copas', 'Medianoche', 'copas', 'fffbe0 ffd45c f0962a 9a7ae0', { capa: 'estrellas', atras: '#6a5a4a', brillo: .7, densidad: 10 }),
+f('gato', 'Siete vidas', 'gato', 'f0ffa8 ffb066 e8743a 5a2f3f', { capa: 'puntos', atras: '#33242a', densidad: 10 }),
+f('auto', 'Ruta 40', 'auto', 'fff4d0 ff8a4d e8283c 3a4a8a', { capa: 'lluvia', atras: '#1f2a4a', capaInt: .35, densidad: 10 }),
+f('camara', 'Instantánea', 'camara', 'ffffff ffd0a0 ff6b5a 5a5f8a', { capa: 'puntos', atras: '#2c2a3a', densidad: 10 }),
+f('helado', 'Verano', 'helado', 'fff3e0 ffc27a ff6b9a 8a4a3a', { capa: 'puntos', atras: '#3a2430', flota: .3, densidad: 10 }),
+f('bombita', 'Se me ocurrió', 'bombita', 'fffbd8 ffd040 e08a1f 6a6f8a', { capa: 'codigo', atras: '#2e2614', brillo: .85, densidad: 10 }),
+f('velero', 'Buen viento', 'velero', 'ffffff a8e8f0 ff6b4d 1f5a9a', { capa: 'nada', brillo: .5, densidad: 10 }),
+f('ballena', 'Gigante', 'ballena', 'f8fdff a8ecf8 58b0e8 3560b0', { escala: 1.3, capa: 'puntos', atras: '#143044', densidad: 10 }),
+f('tecla', 'Enter', 'tecla', 'ffffff 7dffd8 6b7dff 4a2f9a', { capa: 'codigo', atras: '#1c2440', brillo: .65, densidad: 10 }),
+f('ventana', 'Trasnoche', 'ventana', 'fff0c0 ffa04d ff4d7a 4a6bd8', { capa: 'nada', fondo: '#02030a', brillo: .65, densidad: 10 }),
+f('graves', 'Graves', 'graves', 'ffffff ff5ca8 9a5cff 2fc4f0', { capa: 'nada', brillo: .6, densidad: 10 }),
+f('luciernagas', 'Luciérnagas', 'luciernagas', 'f8ffb0 c4f05a 3fa06b 12403f', { capa: 'nada', fondo: '#010705', brillo: .75, densidad: 10 }),
+f('constelacion', 'Constelaciones', 'constelacion', 'ffffff b8d8ff 6b8cff 5a3fb0', { capa: 'nada', fondo: '#01020a', brillo: .6, densidad: 10 }),
 ];
+// Los de la ultima tanda: tienen su propio filtro. Se reemplaza la lista entera en cada tanda.
+g.K3RN_NUEVOS = 'copas gato auto camara helado bombita velero ballena tecla ventana graves luciernagas constelacion'.split(' ');
 // Para los filtros de la galeria y de la app. Cada fondo va en un solo grupo: scripts/datos.mjs falla si falta alguno.
 g.K3RN_GRUPOS = Object.fromEntries(Object.entries({
-Navidad: 'regalo muneco baston nevada nochebuena brindis',
-Espacio: 'horizonte galaxia saturno anillos agujero-azul salto despegue ovni eclipse',
-Naturaleza: 'cordillera bajo-cero mar-nocturno medusas pulpo aurora fogon magma tormenta desierto bosque celulas curvas papel lirio',
-Código: 'etiqueta k3rn prompt matriz llaves numeral hola-mundo error-404 binario circuito metropolis radar',
-Objetos: 'donut riso mecanismo plano cubo-magico azar jaque quilates campeon corona ancla filo mate hora avioncito pelota robot player-uno',
-Música: 'guitarra casete vinilo auriculares pulsar',
-Actitud: 'con-carino con-bronca rock paz punio memento vhs fantasma buu pulso vigia',
+Navidad: 'regalo muneco baston nevada nochebuena brindis copas',
+Espacio: 'horizonte galaxia saturno anillos agujero-azul salto despegue ovni eclipse constelacion',
+Naturaleza: 'cordillera bajo-cero mar-nocturno medusas pulpo ballena gato luciernagas aurora fogon magma tormenta desierto bosque celulas curvas papel lirio',
+Código: 'etiqueta k3rn prompt matriz llaves numeral hola-mundo error-404 binario circuito metropolis radar tecla',
+Objetos: 'donut riso mecanismo plano cubo-magico azar jaque quilates campeon corona ancla filo mate hora avioncito pelota robot player-uno auto camara helado bombita velero',
+Música: 'guitarra casete vinilo auriculares pulsar graves',
+Actitud: 'con-carino con-bronca rock paz punio memento vhs fantasma buu pulso vigia ventana',
 Abstracto: 'hipercubo nudo moebius giroide cristal tunel interferencia plasma laberinto caleidoscopio doble-helice',
 }).map(([k, v]) => [k, v.split(' ')]));
 })(window);

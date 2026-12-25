@@ -1,8 +1,8 @@
 {
   "win": {
-    "version": "1.6.0",
+    "version": "1.7.0",
     "archivo": "K3rn-Setup.exe",
-    "sha256": "de2d926411bc243d201f27cfd61c267995c2b3f41473e21f4487691b9e75e13d"
+    "sha256": "52fd2ce40d99a9b8d1642bd37c8105f11bf8d087b0590da2462e8060bce8017f"
   },
   "mac": {
     "version": "1.6.0",

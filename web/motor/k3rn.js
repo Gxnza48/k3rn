@@ -3,7 +3,7 @@
 // 2) el resplandor se calcula sobre esa textura chica, 3) recien al final se pintan las letras.
 (function (g) {
 'use strict';
-const ESC = g.K3RN_ESCENAS;
+const ESC = g.K3RN_ESCENAS; if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k); // navegadores de 2021
 const CAPAS = ['nada', 'codigo', 'lluvia', 'ondas', 'estrellas', 'puntos', 'nieve'];
 const LETRAS = {
   codigo: { nombre: 'Código', rampa: '.,:;-~=+*ox%#&@$8BMW', signos: '01{}[]()<>/;=+*$&|!?#01:' },
@@ -145,48 +145,61 @@ const VERT = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_Ver
 
 function fuente(id) { const e = ESC[id], pre = e.tipo === 'modelo' ? `const vec2 LIM=vec2(${e.lim.map(n => n.toFixed(3))}); const float PASO=${e.paso.toFixed(3)};\n` : 'void preparar(){}\n'; return COMUN + pre + e.glsl + (e.glsl.includes('vec4 tinta(') ? '' : '\nvec4 tinta(vec3 p,vec3 b){ return vec4(b,1.); }') + CUERPO(e.tipo); }
 
+let cola = [];
 class Motor {
   // o: {fps, dpr, celdaMin (alto minimo de letra en px), densidad (fija la de todas), zoom (atlas grande), conservar}
   constructor(canvas, cfg, o = {}) {
-    this.cv = canvas; this.o = { fps: 60, dpr: 2, celdaMin: 0, ...o };
+    this.cv = canvas; this.o = { fps: 60, dpr: 2, celdaMin: 0, ...o }; this.nivel = 0; this.sil = null;
     this.din = { zoom: 1, foco: [.5, .5], kern: 0, mouse: [0, 0], x: 0, y: 0, escala: 1, vel: 1, giro: null, brillo: 1 };
     this.t = o.t ?? 20 + Math.random() * 40; this.tg = o.tg ?? 0; this.mz = 1; this.progs = {}; this.activo = false; this.cuadros = 0;
     this.cfg = normalizar(cfg); this._bucle = this._bucle.bind(this); this.iniciar();
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(this.raf); });
-    canvas.addEventListener('webglcontextrestored', () => { this.progs = {}; this.iniciar(); if (this.activo) { this.activo = false; this.andar(); } });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (this.cpu || this.muerto) return; this.perdido = true; cancelAnimationFrame(this.raf); clearTimeout(this.tPerd); this.tPerd = setTimeout(() => { if (this.perdido) this.aCPU('contexto perdido'); }, 4000); });
+    canvas.addEventListener('webglcontextrestored', () => { if (this.cpu) return; this.perdido = false; this.progs = {}; this.iniciar(); if (this.activo) { this.activo = false; this.andar(); } else this.dibujar(); });
   }
+  // Sin WebGL2 (o si la placa falla a mitad de camino) sigue el motor de respaldo, cpu.js. Un lienzo que ya fue de WebGL no se puede reusar: se cambia por uno igual.
+  aCPU(por) { if (!K3RN.Respaldo || typeof Worker === 'undefined') throw new Error(por); console.warn('K3rn sigue sin placa de video: ' + por);
+    if (this.gl) { const n = this.cv.cloneNode(); n.style.cssText = this.cv.style.cssText; this.cv.replaceWith(n); this.cv = n; this.gl = null; } this.perdido = false; this.cpu = new K3RN.Respaldo(this); this.programa(this.cfg.escena); this.medir(true); if (this.activo) { this.activo = false; this.andar(); } }
+  primero() { if (this.visto) return; this.visto = true; this.o.alVer && this.o.alVer(this); }
   iniciar() {
-    const gl = this.gl = this.cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: !!this.o.conservar });
-    if (!gl) throw new Error('sin-webgl2');
+    const gl = this.gl = K3RN.sinPlaca ? null : this.cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: !!this.o.conservar });
+    if (!gl) return this.aCPU('sin-webgl2');
     this.flot = !!gl.getExtension('EXT_color_buffer_float'); gl.getExtension('OES_texture_float_linear'); this.par = gl.getExtension('KHR_parallel_shader_compile');
     this.pH = this._prog(HALO); this.pF = this._prog(FINAL); this.pM = this._prog(MEZCLA); this.programa(this.cfg.escena); this.atlasDe = ''; this.textoDe = ''; this.medir(true);
   }
   _prog(fs) { const gl = this.gl, p = gl.createProgram(), sh = []; for (const [k, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(k); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); sh.push(h); }
-    gl.linkProgram(p); return { p, sh, u: null }; }
+    gl.linkProgram(p); let f = null; if (!this.par) { f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } const P = { p, sh, u: null, f }; if (f) cola.push([this, P]); return P; }
+  // Mientras alguna compilacion siga en la cola de un navegador asi, dibujar tambien traba la pagina: ese rato el fondo espera quieto.
+  _enCola() { if (this.par || !cola.length) return false; cola = cola.filter(([m, P]) => !m.muerto && !m.cpu && !m.perdido && !m._hecho(P)); return cola.length > 0; }
+  // Termino de compilar? Firefox no tiene KHR_parallel_shader_compile y preguntarle por el programa lo congela: ahi se mira una marca puesta en la cola, detras de la compilacion.
+  _hecho(P) { const gl = this.gl; if (P.u) return true; if (this.par) return gl.getProgramParameter(P.p, this.par.COMPLETION_STATUS_KHR); if (!P.f) return true; if (gl.getSyncParameter(P.f, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(P.f); P.f = null; return true; }
   _u(P) { if (P.u) return P.u; const gl = this.gl; if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { const m = P.sh.map(h => gl.getShaderInfoLog(h)).join('') + gl.getProgramInfoLog(P.p); throw new Error('shader: ' + m); }
     P.u = {}; const n = gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(P.p, i), k = a.name.replace('[0]', ''); P.u[k] = gl.getUniformLocation(P.p, a.name); } return P.u; }
-  programa(id) { return this.progs[id] || (this.progs[id] = this._prog(fuente(id))); }
+  programa(id) { if (this.cpu) return this.cpu.programa(id); return this.progs[id] || (this.progs[id] = this._prog(fuente(id))); }
   // true cuando el shader ya compilo: evita el tiron de compilar en pleno scroll.
-  listo(id) { const P = this.programa(id); return !!P.u || !this.par || this.gl.getProgramParameter(P.p, this.par.COMPLETION_STATUS_KHR); }
+  listo(id) { if (this.cpu) return this.cpu.listo(id); if (this.perdido) return false; return this._hecho(this.programa(id)); }
+  // Todo lo necesario para el proximo cuadro ya compilo? Las fotos (con ancho fijo) si esperan.
+  _pronto() { if (this.perdido) return false; if (this.o.ancho || this.armado) return true; return this.armado = !!([this.pH, this.pF, this.pM].every(P => this._hecho(P)) && this.listo(this.cfg.escena)); }
   medir(fuerza) {
-    const d = Math.min(g.devicePixelRatio || 1, this.o.dpr), W = this.o.ancho || Math.max(2, Math.round(this.cv.clientWidth * d)), H = this.o.alto || Math.max(2, Math.round(this.cv.clientHeight * d));
-    const base = this.o.densidad || this.cfg.densidad; let ch = Math.max(this.o.celdaMin * d, base * Math.max(H / 1080, this.o.ancho ? 0 : .55)); ch = Math.max(5, Math.round(ch)); const cw = Math.max(3, Math.round(ch * .5714));
-    if (!fuerza && W === this.W && H === this.H && ch === this.ch) return; const gl = this.gl; this.W = this.cv.width = W; this.H = this.cv.height = H; this.cw = cw; this.ch = ch; this.gx = Math.ceil(W / cw); this.gy = Math.ceil(H / ch);
+    const d = Math.min(g.devicePixelRatio || 1, this.o.dpr) * [1, .75, .55][this.nivel]; let W = this.o.ancho || Math.max(2, Math.round(this.cv.clientWidth * d)), H = this.o.alto || Math.max(2, Math.round(this.cv.clientHeight * d));
+    const base = this.o.densidad || this.cfg.densidad; let ch = Math.max(this.o.celdaMin * d, base * Math.max(H / 1080, this.o.ancho ? 0 : .55)); if (this.cpu) [W, H, ch] = this.cpu.tam(W, H, ch); ch = Math.max(5, Math.round(ch)); const cw = Math.max(3, Math.round(ch * .5714));
+    if (!fuerza && W === this.W && H === this.H && ch === this.ch) return; const gl = this.gl; this.W = W; this.H = H; if (gl) { this.cv.width = W; this.cv.height = H; } this.cw = cw; this.ch = ch; this.gx = Math.ceil(W / cw); this.gy = Math.ceil(H / ch); if (!gl) return;
     for (const x of this.tex || []) { gl.deleteTexture(x[0]); gl.deleteFramebuffer(x[1]); }
     this.tex = [0, 1, 2, 3].map(i => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, this.flot ? gl.RGBA16F : gl.RGBA8, this.gx, this.gy, 0, gl.RGBA, this.flot ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, i === 3 ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE);
       const b = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0); return [x, b]; });
   }
-  _atlas() { const L = LETRAS[this.cfg.letras], k = this.o.zoom ? Math.max(1, Math.round(72 / this.ch)) : 1, clave = [this.cfg.letras, this.cw, this.ch, k].join(); if (clave === this.atlasDe) return; this.atlasDe = clave;
+  _lienzoLetras() { const L = LETRAS[this.cfg.letras], k = this.o.zoom ? Math.max(1, Math.round(72 / this.ch)) : 1, clave = [this.cfg.letras, this.cw, this.ch, k].join(); if (clave === this.atlasDe) return null; this.atlasDe = clave;
     const cw = this.cw * k, ch = this.ch * k, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
     const pinta = s => { c.width = cw * s.length; c.height = ch; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, ch); x.fillStyle = '#fff'; x.font = `600 ${Math.round(ch * .86)}px "Cascadia Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace`; x.textAlign = 'center'; x.textBaseline = 'middle';
       s.forEach((q, i) => { x.save(); x.beginPath(); x.rect(i * cw, 0, cw, ch); x.clip(); x.fillText(q, (i + .5) * cw, ch * .54); x.restore(); }); };
     // La rampa se ordena por la tinta real de cada signo en esta fuente y tamano, no a ojo.
     const cand = [...L.rampa]; pinta(cand); const tinta = cand.map((q, i) => { const d = x.getImageData(i * cw, 0, cw, ch).data; let s = 0; for (let j = 0; j < d.length; j += 4) s += d[j]; return [s, q]; }).sort((a, b) => a[0] - b[0]);
-    const sig = [...L.signos]; while (sig.length < 24) sig.push(...L.signos); pinta([' ', ...Array.from({ length: 15 }, (_, i) => tinta[Math.round(i * (tinta.length - 1) / 14)][1]), ...sig.slice(0, 24)]);
-    const gl = this.gl; if (this.atlas) gl.deleteTexture(this.atlas); this.atlas = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.atlas); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    const sig = [...L.signos]; while (sig.length < 24) sig.push(...L.signos); pinta([' ', ...Array.from({ length: 15 }, (_, i) => tinta[Math.round(i * (tinta.length - 1) / 14)][1]), ...sig.slice(0, 24)]); return { c, x, k, cw, ch }; }
+  hoja() { const h = this._lienzoLetras(); if (h) { const w = h.c.width, a = h.x.getImageData(0, 0, w, h.ch).data, d = new Uint8Array(w * h.ch); for (let i = 0; i < d.length; i++) d[i] = a[i * 4]; this.hojaCPU = { d, w, cw: h.cw, ch: h.ch }; } return this.hojaCPU; }
+  _atlas() { const h = this._lienzoLetras(); if (!h) return; const { c, k } = h, gl = this.gl; if (this.atlas) gl.deleteTexture(this.atlas); this.atlas = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.atlas); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
     const f = k > 1 ? gl.LINEAR : gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); }
   // Texto libre: se dibuja en un canvas y se convierte en un campo de distancias para poder extruirlo en 3D.
+  silueta(c) { c.img ? this._imagen(c.img) : this._texto(c.texto); }
   _texto(s) { if (s === this.textoDe) return; this.textoDe = s; const H = 96, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), F = '800 66px "Cascadia Mono",Consolas,Menlo,monospace';
     x.font = F; const W = Math.min(720, Math.ceil(x.measureText(s).width) + 30); c.width = W; c.height = H; x.font = F; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, W / 2, H * .52, W - 24);
     const a = x.getImageData(0, 0, W, H).data; this._silueta(W, H, i => a[i * 4 + 3] > 127, null, Math.min(1.9, 1.05 * W / H)); }
@@ -197,31 +210,38 @@ class Motor {
     const campo = dentro => { const m = new Float64Array(W * H); for (let i = 0; i < W * H; i++) m[i] = !!esta(i) === dentro ? 0 : 1e7; for (let i = 0; i < W; i++) { const col = new Float64Array(H); for (let j = 0; j < H; j++) col[j] = m[j * W + i]; const d = edt(col, H); for (let j = 0; j < H; j++) m[j * W + i] = d[j]; }
       for (let j = 0; j < H; j++) m.set(edt(m.slice(j * W, j * W + W), W), j * W); return m; };
     const af = campo(true), de = campo(false), esc = 2 * hw / W, px = new Float32Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, o = ((H - 1 - j) * W + i) * 4; px[o] = (Math.sqrt(af[k]) - Math.sqrt(de[k])) * esc; if (color) px.set(color(k), o + 1); }
-    const gl = this.gl; if (this.txT) gl.deleteTexture(this.txT); this.txT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.txT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.FLOAT, px);
-    for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); this.txTam = [hw, hw * H / W]; }
+    this.txTam = [hw, hw * H / W]; this.sil = { px, W, H, tam: this.txTam }; const gl = this.gl; if (!gl) return; if (this.txT) gl.deleteTexture(this.txT); this.txT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.txT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.FLOAT, px);
+    for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); }
   _tx(n, x) { this.gl.activeTexture(this.gl.TEXTURE0 + n); this.gl.bindTexture(this.gl.TEXTURE_2D, x); }
   _pase(P, b, w, h, pon) { const gl = this.gl, u = this._u(P); gl.useProgram(P.p); pon(u, gl); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   get N() { return Math.min(this.H, this.W / 1.25); }
-  _escena(cfg, destino) { const D = this.din; const forma = cfg.escena === 'texto' || cfg.escena === 'imagen'; if (forma) cfg.img ? this._imagen(cfg.img) : this._texto(cfg.texto); this._tx(0, null); this._tx(1, null); this._tx(2, null); this._tx(3, forma ? this.txT : null);
+  _escena(cfg, destino) { const D = this.din; const forma = cfg.escena === 'texto' || cfg.escena === 'imagen'; if (forma) this.silueta(cfg); this._tx(0, null); this._tx(1, null); this._tx(2, null); this._tx(3, forma ? this.txT : null);
     this._pase(this.programa(cfg.escena), destino, this.gx, this.gy, (u, gl) => { const f = (k, ...v) => u[k] && gl['uniform' + v.length + 'f'](u[k], ...v);
       f('uRes', this.W, this.H); f('uCelda', this.cw, this.ch); f('uGrilla', this.gx, this.gy); f('uN', this.N); f('uT', this.t); f('uTg', girar(this.tg, cfg.ritmo)); f('uPos', cfg.x + D.x, cfg.y + D.y); f('uEscala', cfg.escala * D.escala); f('uIncl', cfg.inclina); f('uMouse', ...D.mouse);
       f('uCapaInt', cfg.capaInt); f('uRayos', cfg.rayos); f('uGlitch', cfg.glitch); f('uBarrido', cfg.barrido); f('uKern', D.kern); for (const k of [...DE_IMAGEN, ...ANIMA]) f('u' + k[0].toUpperCase() + k.slice(1), cfg[k]); cfg.c.forEach((c, i) => f('uC' + i, ...rgb(c))); f('uAtras', ...rgb(cfg.atras)); if (u.uCapa) gl.uniform1i(u.uCapa, CAPAS.indexOf(cfg.capa));
       if (u.uTexto) { gl.uniform1i(u.uTexto, 3); f('uTextoTam', ...this.txTam); } if (u.uHora) { const d = new Date(), h = d.getHours(), m = d.getMinutes(); gl.uniform4i(u.uHora, h / 10 | 0, h % 10, m / 10 | 0, m % 10); } }); }
-  dibujar() { const gl = this.gl, T = this.tex, mez = this.previa && this.mz < 1; this._atlas(); this._escena(this.cfg, T[0][1]); let cel = T[0][0];
+  // Sin nada compilado todavia no se dibuja, pero tampoco se espera: se reintenta en un rato y la pagina sigue respondiendo.
+  dibujar() { if (this.cpu) return this.cpu.dibujar(); if (!this._pronto() || (!this.o.ancho && this._enCola())) { if (!this.activo && !this.tPron) this.tPron = setTimeout(() => { this.tPron = 0; this.muerto || this.dibujar(); }, 40); return; }
+    try { this._cuadro(); } catch (e) { if (this.o.ancho || !/^shader/.test(e.message)) throw e; return this.aCPU(e.message.slice(0, 300)); } this.primero(); }
+  _cuadro() { const gl = this.gl, T = this.tex, mez = this.previa && this.mz < 1; this._atlas(); this._escena(this.cfg, T[0][1]); let cel = T[0][0];
     if (mez) { this._escena(this.previa, T[1][1]); this._tx(3, null); this._tx(0, T[1][0]); this._tx(1, T[0][0]); for (const n of [0, 1]) { gl.activeTexture(gl.TEXTURE0 + n); gl.generateMipmap(gl.TEXTURE_2D); } this._pase(this.pM, T[2][1], this.gx, this.gy, (u, q) => { q.uniform1i(u.uA, 0); q.uniform1i(u.uB, 1); q.uniform1f(u.uM, this.mz); q.uniform1f(u.uT, this.t); }); cel = T[2][0]; }
     this._tx(1, null); this._tx(0, cel); gl.generateMipmap(gl.TEXTURE_2D); this._pase(this.pH, T[3][1], this.gx, this.gy, (u, q) => { q.uniform1i(u.uCel, 0); q.uniform2f(u.uGrilla, this.gx, this.gy); });
     this._tx(1, this.atlas); this._tx(2, T[3][0]); const D = this.din, c = this.cfg, k = mez ? this.mz : 1, a = this.previa || c, li = (p, q) => p + (q - p) * k, fa = rgb(a.fondo), fb = rgb(c.fondo), gol = c.rayos * Math.exp(-(this.t % 4.6) * 6);
     this._pase(this.pF, null, this.W, this.H, (u, q) => { q.uniform1i(u.uCel, 0); q.uniform1i(u.uAtlas, 1); q.uniform1i(u.uHalo, 2); q.uniform2f(u.uRes, this.W, this.H); q.uniform2f(u.uCelda, this.cw, this.ch); q.uniform2f(u.uGrilla, this.gx, this.gy); q.uniform2f(u.uFoco, D.foco[0] * this.W, (1 - D.foco[1]) * this.H);
       q.uniform1f(u.uT, this.t); q.uniform1f(u.uN, this.N); q.uniform1f(u.uZoom, D.zoom); q.uniform1f(u.uBrillo, li(a.brillo, c.brillo) * D.brillo); q.uniform1f(u.uAb, c.glitch * .35 + gol * 1.6); q.uniform3f(u.uFondo, ...fb.map((v, i) => li(fa[i], v))); }); this.cuadros++; }
-  _bucle(a) { this.raf = requestAnimationFrame(this._bucle); const dt = a - this.ult; if (dt < 1000 / this.o.fps - 1.5) return; this.ult = a; this.paso(Math.min(dt, 100) / 1000); }
+  _bucle(a) { this.raf = requestAnimationFrame(this._bucle); this._ritmo(a); const dt = a - this.ult; if (dt < 1000 / (this.nivel > 1 ? Math.min(30, this.o.fps) : this.o.fps) - 1.5) return; this.ult = a; this.paso(Math.min(dt, 100) / 1000); }
+  // Si el equipo no llega a unos 26 cuadros por segundo (30 no cuenta: es el tope que ponen algunos navegadores con bateria) de forma sostenida, baja la resolucion; al segundo escalon, tambien los cuadros. No vuelve a subir: ir y venir se nota mas.
+  _ritmo(a) { const d = a - this.antes; this.antes = a; if (this.cpu || this.o.ancho || this.o.fija || this.nivel > 1 || !(d < 250) || !this.visto) return; this.sR = (this.sR || 0) + d; this.nR = (this.nR || 0) + 1; if (this.nR < 45) return; const p = this.sR / this.nR; this.sR = this.nR = 0; if (p > 38) { if (++this.malos > 1) { this.malos = 0; this.nivel++; this.medir(); } } else this.malos = 0; }
   paso(s) { const D = this.din, TAU = Math.PI * 2; this.t = (this.t + s * this.cfg.vel * D.vel) % 3220; this.tg = (this.tg + s * .7 * (D.giro ?? this.cfg.giro) * D.vel + TAU) % TAU; if (this.mz < 1) this.mz = Math.min(1, this.mz + s / this.dur); this.alPaso && this.alPaso(s); this.dibujar(); }
-  andar() { if (this.activo) return; this.activo = true; this.ult = performance.now(); this.raf = requestAnimationFrame(this._bucle); }
+  andar() { if (this.activo) return; this.activo = true; this.antes = NaN; this.malos = 0; this.ult = performance.now(); this.raf = requestAnimationFrame(this._bucle); }
   parar() { this.activo = false; cancelAnimationFrame(this.raf); }
   // Cambia de fondo; con dur > 0 los caracteres se disuelven de uno a otro.
   poner(cfg, dur = 0) { cfg = normalizar(cfg); if (dur > 0) { this.previa = this.mz < 1 && this.mz < .5 && this.previa ? this.previa : this.cfg; this.mz = 0; this.dur = dur; } else { this.previa = null; this.mz = 1; } this.cfg = cfg; this.programa(cfg.escena); this.medir(); if (!this.activo && dur === 0) this.dibujar(); }
-  destruir() { this.parar(); this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+  destruir() { this.parar(); this.muerto = true; if (this.cpu) this.cpu.cerrar(); else this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
 // Imagen fija a la resolucion que se pida.
-function foto(cfg, ancho, alto, t = 27.9, tg = .35, tipo = 'image/png') { const c = document.createElement('canvas'), m = new Motor(c, cfg, { ancho, alto, t, tg, conservar: true }); m.dibujar(); return new Promise(r => c.toBlob(b => { m.destruir(); r(b); }, tipo, .9)); }
-g.K3RN = { ESCENAS: ESC, DE_IMAGEN, ANIMA, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA } };
-})(window);
+function foto(cfg, ancho, alto, t = 27.9, tg = .35, tipo = 'image/png') { const c = document.createElement('canvas'), m = new Motor(c, cfg, { ancho, alto, t, tg, conservar: true }); if (m.cpu) return new Promise(r => { m.cpu.espera = r; m.dibujar(); }).then(() => new Promise(r => m.cv.toBlob(b => { m.destruir(); r(b); }, tipo, .9))); m.dibujar(); return new Promise(r => c.toBlob(b => { m.destruir(); r(b); }, tipo, .9)); }
+const K3RN = g.K3RN = { ESCENAS: ESC, girar, DE_IMAGEN, ANIMA, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA }, sinPlaca: false };
+// ?motor=cpu fuerza el respaldo: sirve para probarlo y para quien tenga problemas con su placa.
+try { K3RN.sinPlaca = /[?&]motor=cpu\b/.test(location.search) && typeof document !== 'undefined'; } catch { }
+})(typeof window === 'undefined' ? self : window);
