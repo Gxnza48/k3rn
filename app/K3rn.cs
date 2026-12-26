@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.8.0.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -84,7 +84,7 @@ class Fondo : NativeWindow {
       reintento = new System.Windows.Forms.Timer { Interval = 2000 }; reintento.Tick += async delegate { reintento.Dispose(); await Abrir(await Nucleo.Entorno(true)); }; reintento.Start();
     }
   }
-  public void Mandar() { if (L != null) { L.Poner(Config.FondoDe(P)); return; } if (cargado && Ctrl != null) Ctrl.CoreWebView2.PostWebMessageAsJson(K3rn.Json.Serialize(new Dic { { "t", "fondo" }, { "fondo", Config.FondoDe(P) }, { "fps", Config.Num("fps", 30) } })); }
+  public void Mandar() { if (L != null) { L.Poner(Config.FondoDe(P)); return; } if (cargado && Ctrl != null) Ctrl.CoreWebView2.PostWebMessageAsJson(K3rn.Json.Serialize(new Dic { { "t", "fondo" }, { "fondo", Config.FondoDe(P) }, { "fps", Config.Num("fps", 30) }, { "mascota", K3rn.MascotaPara(P) } })); }
   // Con un juego encima se suspende el navegador entero. Solo en la pantalla tapada: en la otra se congela
   // el ultimo cuadro, porque suspender la dejaria en negro.
   public async void Dormir(bool v) {
@@ -179,11 +179,11 @@ static class K3rn {
     hilo = new WindowsFormsSynchronizationContext(); SynchronizationContext.SetSynchronizationContext(hilo); WindowsFormsSynchronizationContext.AutoInstall = false; Application.EnableVisualStyles();
     string a = args.Length > 0 ? args[0] : "", modo = a.ToLowerInvariant(), local = Environment.GetEnvironmentVariable("K3RN_PERFIL") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "K3rn");
     Perfil = local; Directory.CreateDirectory(Perfil); Nucleo.Datos = Path.Combine(Perfil, "web"); Config.Leer();
-    if (modo == "--medir") { LeerMotor(); Pintor.Medir(args[1], args.Length > 3 ? int.Parse(args[2]) : 2880, args.Length > 3 ? int.Parse(args[3]) : 1800); return; }
+    if (modo == "--oir") { Sonido.Probar(args[1]); return; } if (modo == "--medir") { LeerMotor(); Pintor.Medir(args[1], args.Length > 3 ? int.Parse(args[2]) : 2880, args.Length > 3 ? int.Parse(args[3]) : 1800); return; }
     try { Icono = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { Icono = SystemIcons.Application; }
     if (Application.ExecutablePath.EndsWith(".scr", StringComparison.OrdinalIgnoreCase)) { if (modo.StartsWith("/s")) { Protector(args.Length > 1 && args[1] == "/prueba"); return; } if (modo.StartsWith("/p")) return; Process.Start(Path.Combine(Dir, "K3rn.exe")); return; }
     if (modo == "--cerrar") { Avisar("salir"); return; } if (modo == "--desinstalar") { Avisar("salir"); Desinstalar(); return; }
-    bool mio; mutex = new Mutex(false, "K3rn_unico"); try { mio = mutex.WaitOne(modo == "--reinicio" ? 8000 : 0); } catch (AbandonedMutexException) { mio = true; }
+    bool mio; mutex = new Mutex(false, "K3rn_unico" + Aparte); try { mio = mutex.WaitOne(modo == "--reinicio" ? 8000 : 0); } catch (AbandonedMutexException) { mio = true; }
     if (!mio) { Win.AllowSetForegroundWindow(-1); Avisar(modo == "--inicio" ? "" : "abrir " + a); return; }
     try { CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch { if (MessageBox.Show("K3rn necesita Microsoft Edge WebView2, que en este equipo no esta instalado. ¿Abrir la pagina oficial de Microsoft para descargarlo?", "K3rn", MessageBoxButtons.YesNo) == DialogResult.Yes) Process.Start("https://go.microsoft.com/fwlink/p/?LinkId=2124703"); return; }
     // La prioridad baja va solo en el hilo que dibuja los fondos: en el proceso entero la heredaba la ventana y se sentia pesada.
@@ -200,14 +200,20 @@ static class K3rn {
   static bool Puede() { if (Config.Si("web", false) || Environment.GetEnvironmentVariable("K3RN_WEB") == "1") return false; try { LeerMotor(); return true; } catch (Exception e) { Log("motor: " + e.Message); return false; } }
   static bool Nativo() { if (!Puede()) return false;
     Pinta = new Pintor { Fps = Fps }; Pinta.Fallo = e => hilo.Post(delegate { if (Saliendo) return; Log("motor nativo: " + e.Message); if (!e.Message.StartsWith("la placa")) { Config.Sub("ajustes")["web"] = true; Config.Guardar(); } if (enProtector) Application.Exit(); else Reiniciar(); }, null);
-    foreach (Fondo f in fondos) f.L = Pinta.Agregar(f.Handle, f.P.S.Bounds.Width, f.P.S.Bounds.Height); foreach (Fondo f in fondos) f.Mandar(); Pinta.Andar(); return true; }
+    foreach (Fondo f in fondos) { f.L = Pinta.Agregar(f.Handle, f.P.S.Bounds.Width, f.P.S.Bounds.Height); f.L.X = f.P.S.Bounds.X; f.L.Y = f.P.S.Bounds.Y; } Pinta.Escucha = Config.Si("musica", true); Soltar(); foreach (Fondo f in fondos) f.Mandar(); Pinta.Andar(); return true; }
+  // Mascota elegida, con todas las pantallas donde anda. El piso es el borde de la barra de tareas; en el protector, el de la pantalla.
+  static List<float[]> Suelos() { List<float[]> l = new List<float[]>(); foreach (Fondo f in fondos) { Rectangle b = f.P.S.Bounds; l.Add(new float[] { b.X, b.Y, b.Width, b.Height, enProtector ? b.Bottom : Win.Trabajo(b).Bottom }); } return l; }
+  static void Soltar() { if (Pinta == null) return; string id = Config.Aj("mascota", "") as string ?? ""; Mascota m = null; try { if (fondos.Count > 0 && ((Dic)Cfg.Datos["mascotas"]).ContainsKey(id)) m = new Mascota(id, Config.Num("mascotaTam", 2), Config.Num("mascotaCant", 1), Suelos()); } catch (Exception e) { Log("mascota: " + e.Message); } Pinta.Masc = m; Pinta.Despertar(); }
+  public static Dic MascotaPara(Pantalla p) { int yo = fondos.FindIndex(f => f.P == p); return yo < 0 ? null : new Dic { { "id", Config.Aj("mascota", "") }, { "tam", Config.Num("mascotaTam", 2) }, { "cant", Config.Num("mascotaCant", 1) }, { "pantallas", Suelos() }, { "yo", yo } }; }
   static bool enProtector; static int Fps { get { return Math.Min(240, Math.Max(10, Config.Num("fps", 30))); } }
   static void Bandeja() {
     ContextMenuStrip m = new ContextMenuStrip(); m.Items.Add("Abrir K3rn", null, delegate { Abrir(""); }); mPausa = new ToolStripMenuItem("Pausar fondos") { CheckOnClick = true }; mPausa.Click += delegate { manual = mPausa.Checked; Revisar(); }; m.Items.Add(mPausa); m.Items.Add("Cambiar fondos ahora", null, delegate { Cambiar(); }); m.Items.Add(new ToolStripSeparator()); m.Items.Add("Salir", null, delegate { Salir(); });
     bandeja = new NotifyIcon { Icon = Icono, Text = "K3rn", Visible = true, ContextMenuStrip = m }; bandeja.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Abrir(""); };
   }
   // Una sola instancia: la segunda (doble clic, archivo .k3rn, enlace k3rn://) le pasa el encargo a la primera.
-  static string Tubo { get { return "K3rn_" + Process.GetCurrentProcess().SessionId; } }
+  // Con un perfil de prueba corre al lado de la instalada: sin esto, para probar habia que cerrarle la app a quien la esta usando.
+  static string Aparte { get { string p = Environment.GetEnvironmentVariable("K3RN_PERFIL"); return string.IsNullOrEmpty(p) ? "" : "_" + (uint)p.ToLowerInvariant().GetHashCode(); } }
+  static string Tubo { get { return "K3rn_" + Process.GetCurrentProcess().SessionId + Aparte; } }
   static void Avisar(string s) { if (s == "") return; try { using (NamedPipeClientStream c = new NamedPipeClientStream(".", Tubo, PipeDirection.Out)) { c.Connect(2500); byte[] b = Encoding.UTF8.GetBytes(s); c.Write(b, 0, b.Length); } } catch { } }
   static void Escuchar() { Thread h = new Thread(() => { while (true) try { using (NamedPipeServerStream s = new NamedPipeServerStream(Tubo, PipeDirection.In)) { s.WaitForConnection(); byte[] b = new byte[8192]; int n = 0, k; while (n < b.Length && (k = s.Read(b, n, b.Length - n)) > 0) n += k; string t = Encoding.UTF8.GetString(b, 0, n); hilo.Post(delegate { if (t == "salir") Salir(); else if (t.StartsWith("abrir ")) Abrir(t.Substring(6)); }, null); } } catch { Thread.Sleep(500); } }); h.IsBackground = true; h.Start(); }
 
@@ -221,7 +227,7 @@ static class K3rn {
   public static void CerroVentana() { ventana = null; }
 
   static Dic Estado() { List<object> l = new List<object>(); foreach (Pantalla p in pantallas) l.Add(new Dic { { "id", p.Id }, { "nombre", p.Nombre }, { "x", p.S.Bounds.X }, { "y", p.S.Bounds.Y }, { "ancho", p.S.Bounds.Width }, { "alto", p.S.Bounds.Height }, { "principal", p.S.Primary }, { "fondo", Config.FondoDe(p) } });
-    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "version", Novedad.Mia }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "favoritos", Favoritos() }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "fps", Config.Num("fps", 30) }, { "cambio", Config.Num("cambio", 0) }, { "cambioDe", Config.Num("cambioDe", 0) }, { "cambioGrupo", Config.Aj("cambioGrupo", "") },
+    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "version", Novedad.Mia }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "favoritos", Favoritos() }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "musica", Config.Si("musica", true) }, { "fps", Config.Num("fps", 30) }, { "cambio", Config.Num("cambio", 0) }, { "cambioDe", Config.Num("cambioDe", 0) }, { "cambioGrupo", Config.Aj("cambioGrupo", "") }, { "mascota", Config.Aj("mascota", "") }, { "mascotaTam", Config.Num("mascotaTam", 2) }, { "mascotaCant", Config.Num("mascotaCant", 1) },
       { "protector", string.Equals(e.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase) }, { "minutos", Math.Max(1, Entero(e.GetValue("ScreenSaveTimeOut"), 300) / 60) }, { "clave", (e.GetValue("ScreenSaverIsSecure") as string) == "1" } } } }; }
   static int Entero(object o, int d) { int n; return int.TryParse(o as string, out n) ? n : d; }
   static string Scr { get { return Path.Combine(Dir, "K3rn.scr"); } }
@@ -247,8 +253,8 @@ static class K3rn {
       case "minutos": Win.SystemParametersInfo(0x0F, Math.Min(120, Math.Max(1, Convert.ToInt32(x.Value))) * 60, IntPtr.Zero, 3); break;
       case "clave": Win.SystemParametersInfo(0x77, (bool)x.Value ? 1 : 0, IntPtr.Zero, 3); break;
       case "cambio": Config.D["cambiado"] = Ahora; Config.Sub("ajustes")[x.Key] = x.Value; break;
-      case "juego": case "bateria": case "cambioDe": case "cambioGrupo": case "fps": Config.Sub("ajustes")[x.Key] = x.Value; break; }
-    Config.Guardar(); if (Pinta != null) Pinta.Fps = Fps; foreach (Fondo f in fondos) f.Mandar(); Revisar(); }
+      case "juego": case "bateria": case "musica": case "cambioDe": case "cambioGrupo": case "mascota": case "mascotaTam": case "mascotaCant": case "fps": Config.Sub("ajustes")[x.Key] = x.Value; break; }
+    Config.Guardar(); if (Pinta != null) { Pinta.Fps = Fps; Pinta.Escucha = Config.Si("musica", true); Soltar(); } foreach (Fondo f in fondos) f.Mandar(); Revisar(); }
   // Antes de tocar el protector se guarda el que habia, para devolverlo igual al desactivarlo o desinstalar.
   static void PonerProtector(bool si) { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(ESCR)) { bool mio = string.Equals(k.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase); if (si == mio) return;
       if (si) { Dic p = new Dic(); foreach (string n in new[] { "SCRNSAVE.EXE", "ScreenSaveActive", "ScreenSaverIsSecure", "ScreenSaveTimeOut" }) p[n] = k.GetValue(n) as string; Config.D["protectorPrevio"] = p; k.SetValue("SCRNSAVE.EXE", Scr); Win.SystemParametersInfo(0x11, 1, IntPtr.Zero, 3); }

@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>K3rn: fondos vivos en ASCII para Windows y Mac</title>
-<meta name="description" content="100 fondos de pantalla animados hechos de letras. Cambia colores, ritmo y pantalla. Gratis, liviano y se apaga solo cuando juegas.">
+<meta name="description" content="120 fondos de pantalla animados hechos de letras. Cambia colores, ritmo y pantalla. Gratis, liviano y se apaga solo cuando juegas.">
 <meta name="theme-color" content="#000000"><link rel="icon" href="/icono.svg" type="image/svg+xml">
-<meta property="og:title" content="K3rn: fondos vivos en ASCII"><meta property="og:description" content="100 fondos animados para Windows y Mac, escritos letra por letra. Gratis."><meta property="og:type" content="website"><meta property="og:image" content="https://k3rn.vercel.app/posters/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="K3rn: fondos vivos en ASCII"><meta property="og:description" content="120 fondos animados para Windows y Mac, escritos letra por letra. Gratis."><meta property="og:type" content="website"><meta property="og:image" content="https://k3rn.vercel.app/posters/og.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fuentes/anybody.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/posters/portada.webp" as="image">
 <link rel="stylesheet" href="/css/base.css"><link rel="stylesheet" href="/css/inicio.css"><script src="/js/riel.js"></script>
 </head>
@@ -12,13 +12,13 @@
 <nav class="barra" aria-label="Principal"><a class="marca" href="#hero">K3rn</a><a class="sec" href="#galeria">Galería</a><a class="sec" href="/estudio">Estudio</a><a class="sec" href="#dudas">Dudas</a><a class="sec estrella" href="/github" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.3l-5.8 3.1 1.1-6.400L2.6 9.400l6.5-.9z"/></svg>GitHub</a><button type="button" class="pausa sec" title="Pausar animaciones" aria-label="Pausar animaciones"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="p1" fill="currentColor" d="M7 5h3.500v14H7zm6.500 0H17v14h-3.500z"/><path class="p2" fill="currentColor" d="M8 5v14l11-7z"/></svg></button><a class="boton" data-bajar href="#descargar">Descargar</a></nav>
 <main>
 <section id="hero"><div class="fijo">
-  <div class="hero-pie"><h1>Fondos vivos, escritos letra por letra</h1><p>100 fondos animados en ASCII para Windows y Mac. Les cambias el color, el ritmo y la pantalla. Gratis, y pesa menos que una foto del celular.</p>
+  <div class="hero-pie"><h1>Fondos vivos, escritos letra por letra</h1><p>120 fondos animados en ASCII para Windows y Mac. Les cambias el color, el ritmo y la pantalla. Gratis, y pesa menos que una foto del celular.</p>
     <div class="acciones"><a class="boton" data-bajar href="#descargar">Descargar para Windows</a><a class="boton hueco" href="/estudio">Crear un fondo</a></div></div>
   <div class="frase" id="f1"><p>Cada punto de luz es un carácter.</p></div>
   <div class="frase baja" id="f2"><p>Ninguno es un video. Tu equipo los dibuja en vivo.</p></div>
 </div></section>
 <section id="indice" aria-label="Fondos destacados"><div class="fijo"><div class="velo"><ul id="lista"></ul></div><div id="ficha"><p class="dato" id="ficha-dato"></p><a class="boton hueco" id="ficha-link" href="/estudio">Personalizar</a></div></div></section>
-<section id="galeria" class="solido tramo"><div class="cabeza"><h2>Cien mundos, un solo alfabeto</h2><p>Todos se mueven. Elige uno para abrirlo en el Estudio, cambiarlo a tu gusto y mandarlo a tu escritorio.</p></div><div id="filtros" role="group" aria-label="Filtrar la galería"></div><div id="muro"></div></section>
+<section id="galeria" class="solido tramo"><div class="cabeza"><h2>120 mundos, un solo alfabeto</h2><p>Todos se mueven. Elige uno para abrirlo en el Estudio, cambiarlo a tu gusto y mandarlo a tu escritorio.</p></div><div id="filtros" role="group" aria-label="Filtrar la galería"></div><div id="muro"></div></section>
 <section class="toque" id="toque"><div class="fijo"><h2>Escribe algo. Ya es un fondo.</h2>
   <div class="mesa"><label for="t-texto">Tu texto<input type="text" id="t-texto" maxlength="12" value="tu nombre" autocomplete="off" spellcheck="false"></label>
   <label id="l-tintas">Colores<span class="tintas" id="tintas" role="group" aria-labelledby="l-tintas"></span></label><label for="t-giro">Giro<input type="range" id="t-giro" min="0" max="3" step=".05" value="1"></label><label for="t-dens">Tamaño de letra<input type="range" id="t-dens" min="9" max="34" step="1" value="13"></label><a class="boton" id="t-abrir" href="/estudio">Seguir en el Estudio</a></div></div></section>
@@ -27,6 +27,8 @@
     <div class="acciones"><button type="button" class="boton" id="i-elegir">Elegir una imagen</button><button type="button" class="boton hueco" id="i-abrir">Seguir en el Estudio</button></div><input type="file" id="i-archivo" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
     <p class="nota-img" id="i-aviso" role="status">O prueba con uno de estos:</p><div id="i-prueba" role="group" aria-label="Ejemplos"></div></div>
   <div class="img-vista" id="i-vista"><canvas id="i-lienzo" aria-hidden="true"></canvas></div></div></section>
+<section id="mascotas" class="solido tramo"><div class="cabeza"><h2>Suelta una mascota</h2><p>Anda por encima de cualquier fondo y cruza de un monitor a otro. La medusa deja una estela, el gatito camina sobre tu barra de tareas. Elige la tuya.</p></div>
+  <div class="corral" id="corral" aria-hidden="true"></div><div id="bichos" role="group" aria-label="Mascotas"></div></section>
 <section id="escenario" class="solido"><div class="fijo">
   <div class="pasos"><div class="va"><h2>Un fondo en cada pantalla</h2><p>Uno para el monitor, otro para la notebook. Déjalos fijos o que K3rn elija otros cada hora entre tus favoritos.</p></div>
   <div><h2>Entra un juego y K3rn se frena</h2><p>Cuando algo ocupa la pantalla completa, deja de dibujar en todas. Tus FPS quedan para el juego.</p></div>
@@ -37,7 +39,7 @@
 <section class="bajar" id="descargar"><div class="fijo"><div class="fila"><div><h2>Pon tu escritorio a vivir</h2></div><div><a class="boton" data-bajar href="/descargas/K3rn-Setup.exe" download>Descargar K3rn</a> <a class="boton hueco" id="otro" href="/descargas/K3rn.dmg" download>Descargar para Mac</a></div></div>
   <p class="dato" id="datos-app">Gratis. Windows 10 y 11, 64 bits. El instalador pesa cerca de 1 MB. Windows puede mostrar un aviso porque todavía no tiene firma digital: elige «Más información» y «Ejecutar de todas formas».</p><p id="datos-mac" hidden>Gratis. macOS 13 o posterior, Apple Silicon e Intel. La primera vez macOS la bloquea porque no está verificada por Apple: al descargarla te mostramos cómo abrirla.</p></div></section>
 <section id="dudas" class="solido tramo"><div class="dudas"><h2>Antes de instalar</h2><div>
-<details open><summary>¿Es gratis de verdad?</summary><p>Sí. Los 100 fondos, el Estudio y la app completa. Sin cuenta, sin versión de prueba y sin marca de agua.</p></details>
+<details open><summary>¿Es gratis de verdad?</summary><p>Sí. Los 120 fondos, el Estudio y la app completa. Sin cuenta, sin versión de prueba y sin marca de agua.</p></details>
 <details><summary>¿Puedo usar una imagen mía?</summary><p>Sí. En el <a href="/estudio">Estudio</a> o en la app, sube un PNG, JPG o WebP de cualquier objeto y se convierte en un modelo ASCII con volumen que gira. La imagen se procesa en tu equipo y no se sube a ningún lado.</p></details>
 <details><summary>¿Me baja los FPS?</summary><p>Con un juego en pantalla completa K3rn deja de dibujar en todas las pantallas. En nuestra prueba el uso medido quedó en 0 % de GPU. Con el escritorio a la vista, K3rn usó cerca de 7 % de una gráfica integrada con dos pantallas, más lo que Windows gasta en componer la imagen. Si quieres menos, baja los cuadros por segundo o elige pausar con batería.</p></details>
 <details><summary>¿Por qué Windows me avisa al instalarlo?</summary><p>Porque el instalador es nuevo y no tiene firma digital, que es un certificado pago. El aviso se llama SmartScreen. Si prefieres no instalar nada, puedes usar el Estudio desde el navegador y bajar tus fondos como imagen.</p></details>
@@ -50,5 +52,5 @@
 <h3>O instálala desde la Terminal</h3><p>Pega esto en la app Terminal. Descarga K3rn, la copia a Aplicaciones y la abre, sin ese aviso. <a href="/mac.sh" target="_blank" rel="noopener">Puedes leer antes qué hace</a>.</p>
 <div class="orden"><code id="pm-orden">curl -fsSL https://k3rn.vercel.app/mac.sh | bash</code><button type="button" class="boton" id="pm-copiar">Copiar</button></div><button type="button" class="boton hueco" id="pm-cerrar">Cerrar</button></dialog>
 <footer><span>K3rn, fondos vivos para Windows y Mac</span><a class="estrella" href="/github" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.3l-5.8 3.1 1.1-6.400L2.6 9.400l6.5-.9z"/></svg>Dar una estrella en GitHub</a><button type="button" class="pausa"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="p1" fill="currentColor" d="M7 5h3.500v14H7zm6.500 0H17v14h-3.500z"/><path class="p2" fill="currentColor" d="M8 5v14l11-7z"/></svg><span>Pausar animaciones</span></button><a href="/estudio">Abrir el Estudio</a></footer>
-<script src="/motor/escenas.js"></script><script src="/motor/k3rn.js"></script><script src="/motor/cpu.js"></script><script src="/motor/fondos.js"></script><script src="/motor/imagen.js"></script><script src="/js/inicio.js"></script>
+<script src="/motor/escenas.js"></script><script src="/motor/mascotas.js"></script><script src="/motor/k3rn.js"></script><script src="/motor/cpu.js"></script><script src="/motor/fondos.js"></script><script src="/motor/imagen.js"></script><script src="/js/corral.js"></script><script src="/js/inicio.js"></script>
 </body></html>

@@ -3,7 +3,7 @@
 // 2) el resplandor se calcula sobre esa textura chica, 3) recien al final se pintan las letras.
 (function (g) {
 'use strict';
-const ESC = g.K3RN_ESCENAS; if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k); // navegadores de 2021
+const ESC = g.K3RN_ESCENAS, MAS = g.K3RN_MASCOTAS, CAM = g.K3RN_CAMINO; if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k); // navegadores de 2021
 const CAPAS = ['nada', 'codigo', 'lluvia', 'ondas', 'estrellas', 'puntos', 'nieve'];
 const LETRAS = {
   codigo: { nombre: 'Código', rampa: '.,:;-~=+*ox%#&@$8BMW', signos: '01{}[]()<>/;=+*$&|!?#01:' },
@@ -13,6 +13,7 @@ const LETRAS = {
   letras: { nombre: 'Letras', rampa: '.ilcvxzsoeanhkbdXZEKRNBM', signos: 'KERNELkerningK3RNabcdefg' },
   lineas: { nombre: 'Líneas', rampa: '·-–=≡╪╬', signos: '─│┌┐└┘├┤┬┴┼═║╒╓╔╕╖╗╘╙╚╛╜' },
   lirio: { nombre: 'Lily let it bloom', rampa: 'iltyeobm', signos: 'lilyletitbloomlilyletitb' },
+  terminal: { nombre: 'Terminal', rampa: '.:-=+*oxX#%&▒▓█', signos: 'acdeilmnoprst({*─│╭╮╰╯>_' },
 };
 const BASE = { v: 1, nombre: 'Sin nombre', escena: 'etiqueta', c: ['#fff573', '#ff9e33', '#ff548f', '#cc9eff'], fondo: '#000000', atras: '#40404a',
   vel: 1, giro: 1, escala: 1, x: 0, y: 0, inclina: 0, densidad: 14, brillo: .5, letras: 'codigo', capa: 'codigo', capaInt: .5, rayos: 0, glitch: 0, barrido: 1, volumen: .5, tinte: 0, grosor: .1, relieve: 0, contorno: 0, angulo: 0, satura: 1, contraste: 1, aclara: 0, movim: 0, ritmo: 0, flota: 0, balanceo: 0, latido: 0, paseo: 0, onda: 0, cabeceo: 0, ciclo: 0, desarma: 0, texto: 'HOLA', img: '' };
@@ -143,7 +144,22 @@ void main(){ vec2 px=uFoco+(gl_FragCoord.xy-uFoco)/uZoom,uv=px/uRes,q=(px-.5*uRe
   o.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+uT)*43758.5453)-.5)/255.*step(.004,max(o.r,max(o.g,o.b))); o.a=1.; }`;
 const VERT = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}';
 
-function fuente(id) { const e = ESC[id], pre = e.tipo === 'modelo' ? `const vec2 LIM=vec2(${e.lim.map(n => n.toFixed(3))}); const float PASO=${e.paso.toFixed(3)};\n` : 'void preparar(){}\n'; return COMUN + pre + e.glsl + (e.glsl.includes('vec4 tinta(') ? '' : '\nvec4 tinta(vec3 p,vec3 b){ return vec4(b,1.); }') + CUERPO(e.tipo); }
+// Mascota: se dibuja sobre las celdas ya hechas del fondo, sin tocar las que no ocupa. La estela no se mezcla (cada celda es una sola
+// letra): se siembran signos con mas o menos frecuencia.
+const MASCOTA = glsl => COMUN + `
+uniform vec2 uP[24]; uniform vec3 uEst; uniform float uTam,uV;
+vec3 tono(float x){ return grad(clamp(x,0.,1.)); }
+vec2 rumbo(){ return normalize(uP[0]-uP[3]+vec2(1e-5,0.)); }
+float camino(vec2 q,out float w){ float m=1e9,L=0.; w=0.; for(int i=0;i<23;i++){ vec2 a=uP[i],b=uP[i+1],d=b-a,r=q-a; float l=dot(d,d); if(l<1e-6)continue; float t=clamp(dot(r,d)/l,0.,1.); vec2 e=r-d*t; float s=dot(e,e); if(s<m){ m=s; L=(float(i)+t)*.25; w=sqrt(s)*(d.x*r.y-d.y*r.x<0.?1.:-1.); } } return L; }
+${glsl}
+void main(){ vec2 cel=floor(gl_FragCoord.xy); vec4 s=vec4(0.); float n=0.,bo=0.; vec2 c0=(cel+.5)*uCelda-.5*uRes;
+  for(int i=0;i<4;i++){ vec4 c=bicho((c0+(vec2(float(i&1),float(i>>1))*.5-.25)*uCelda)/uTam); if(c.a>0.){ s+=c; n+=1.; } else if(c.a<0.)bo+=1.; }
+  if(n>1.5){ s/=n; float de=clamp(s.a*n*.25,0.,.999); sal=vec4(max(s.rgb,vec3(0.)),(s.a<.01?0.:1.+floor(de*15.)+64.)/255.); return; }
+  if(bo+n>1.5){ sal=vec4(0.); return; }
+  float w,L=camino(c0/uTam,w); vec4 e=estela(L,w); if(L>5.7||e.a*1.5<h2(cel+floor(uT*5.+h2(cel)*7.)*.37))discard;
+  sal=vec4(e.rgb*(.45+1.1*e.a),(16.+floor(h2(cel+floor(uT*3.)*.7)*24.))/255.); }`;
+
+function fuente(id) { if (id[0] === '@') return MASCOTA(MAS[id.slice(1)].glsl); const e = ESC[id], pre = e.tipo === 'modelo' ? `const vec2 LIM=vec2(${e.lim.map(n => n.toFixed(3))}); const float PASO=${e.paso.toFixed(3)};\n` : 'void preparar(){}\n'; return COMUN + pre + e.glsl + (e.glsl.includes('vec4 tinta(') ? '' : '\nvec4 tinta(vec3 p,vec3 b){ return vec4(b,1.); }') + CUERPO(e.tipo); }
 
 let cola = [];
 class Motor {
@@ -180,7 +196,7 @@ class Motor {
   // Todo lo necesario para el proximo cuadro ya compilo? Las fotos (con ancho fijo) si esperan.
   _pronto() { if (this.perdido) return false; if (this.o.ancho) return true; this.armado = this.armado || [this.pH, this.pF, this.pM].every(P => this._hecho(P)); return this.armado && this.listo(this.cfg.escena); }
   // Cada fondo distinto deja su shader en la placa. Quien pasa por muchos (la galeria) pide guardar solo los ultimos: con cien acumulados el navegador se quedaba sin memoria.
-  _olvida() { const max = this.o.guarda; if (!max || !this.gl) return; const usa = [this.cfg.escena, this.previa && this.previa.escena], l = Object.keys(this.progs); for (const id of l) { if (Object.keys(this.progs).length <= max) return; if (usa.includes(id)) continue; const P = this.progs[id]; P.f && this.gl.deleteSync(P.f); P.f = null; P.u = P.u || {}; P.sh.forEach(h => this.gl.deleteShader(h)); this.gl.deleteProgram(P.p); delete this.progs[id]; } }
+  _olvida() { const max = this.o.guarda; if (!max || !this.gl) return; const usa = [this.cfg.escena, this.previa && this.previa.escena, this.masc && this.masc.id], l = Object.keys(this.progs); for (const id of l) { if (Object.keys(this.progs).length <= max) return; if (usa.includes(id)) continue; const P = this.progs[id]; P.f && this.gl.deleteSync(P.f); P.f = null; P.u = P.u || {}; P.sh.forEach(h => this.gl.deleteShader(h)); this.gl.deleteProgram(P.p); delete this.progs[id]; } }
   medir(fuerza) {
     const d = Math.min(g.devicePixelRatio || 1, this.o.dpr) * [1, .75, .55][this.nivel]; let W = this.o.ancho || Math.max(2, Math.round(this.cv.clientWidth * d)), H = this.o.alto || Math.max(2, Math.round(this.cv.clientHeight * d));
     const base = this.o.densidad || this.cfg.densidad; let ch = Math.max(this.o.celdaMin * d, base * Math.max(H / 1080, this.o.ancho ? 0 : .55)); if (this.cpu) [W, H, ch] = this.cpu.tam(W, H, ch); ch = Math.max(5, Math.round(ch)); const cw = Math.max(3, Math.round(ch * .5714));
@@ -227,10 +243,18 @@ class Motor {
     try { this._cuadro(); } catch (e) { if (this.o.ancho || !/^shader/.test(e.message)) throw e; return this.aCPU(e.message.slice(0, 300)); } this.primero(); }
   _cuadro() { const gl = this.gl, T = this.tex, mez = this.previa && this.mz < 1; this._atlas(); this._escena(this.cfg, T[0][1]); let cel = T[0][0];
     if (mez) { this._escena(this.previa, T[1][1]); this._tx(3, null); this._tx(0, T[1][0]); this._tx(1, T[0][0]); for (const n of [0, 1]) { gl.activeTexture(gl.TEXTURE0 + n); gl.generateMipmap(gl.TEXTURE_2D); } this._pase(this.pM, T[2][1], this.gx, this.gy, (u, q) => { q.uniform1i(u.uA, 0); q.uniform1i(u.uB, 1); q.uniform1f(u.uM, this.mz); q.uniform1f(u.uT, this.t); }); cel = T[2][0]; }
+    if (this.masc) this._mascotas(cel === T[0][0] ? T[0][1] : T[2][1]);
     this._tx(1, null); this._tx(0, cel); gl.generateMipmap(gl.TEXTURE_2D); this._pase(this.pH, T[3][1], this.gx, this.gy, (u, q) => { q.uniform1i(u.uCel, 0); q.uniform2f(u.uGrilla, this.gx, this.gy); });
     this._tx(1, this.atlas); this._tx(2, T[3][0]); const D = this.din, c = this.cfg, k = mez ? this.mz : 1, a = this.previa || c, li = (p, q) => p + (q - p) * k, fa = rgb(a.fondo), fb = rgb(c.fondo), gol = c.rayos * Math.exp(-(this.t % 4.6) * 6);
     this._pase(this.pF, null, this.W, this.H, (u, q) => { q.uniform1i(u.uCel, 0); q.uniform1i(u.uAtlas, 1); q.uniform1i(u.uHalo, 2); q.uniform2f(u.uRes, this.W, this.H); q.uniform2f(u.uCelda, this.cw, this.ch); q.uniform2f(u.uGrilla, this.gx, this.gy); q.uniform2f(u.uFoco, D.foco[0] * this.W, (1 - D.foco[1]) * this.H);
       q.uniform1f(u.uT, this.t); q.uniform1f(u.uN, this.N); q.uniform1f(u.uZoom, D.zoom); q.uniform1f(u.uBrillo, li(a.brillo, c.brillo) * D.brillo); q.uniform1f(u.uAb, c.glitch * .35 + gol * 1.6); q.uniform3f(u.uFondo, ...fb.map((v, i) => li(fa[i], v))); }); this.cuadros++; }
+  // Mascotas: { id, tam: 1-3, cant: 1-3, pantallas: [[x, y, ancho, alto, piso]], yo: indice de la que dibuja este lienzo }. null las saca.
+  mascota(o) { if (!o || !MAS || !Object.hasOwn(MAS, String(o.id)) || !Array.isArray(o.pantallas) || !o.pantallas[o.yo]) { this.masc = null; return; } const p = o.pantallas; this.masc = { m: MAS[o.id], id: '@' + o.id, cant: Math.min(3, Math.max(1, o.cant | 0)), vuelta: CAM.vuelta(p), yo: p[o.yo], tam: p.reduce((s, x) => s + Math.min(x[3], x[2] / 1.25), 0) / p.length * [.052, .078, .115][Math.min(2, Math.max(0, (o.tam || 2) - 1))] * (MAS[o.id].tam || 1) * (o.aumento || 1) }; this.programa(this.masc.id); }
+  // Cada una como { u: uniformes, caja: [x0, y0, x1, y1] en celdas }. Solo se pinta esa caja: en la pantalla donde no esta no cuesta nada.
+  lasMascotas() { const M = this.masc, e = this.W / M.yo[2], cx = M.yo[0] + M.yo[2] / 2, cy = M.yo[1] + M.yo[3] / 2, seg = (performance.timeOrigin + performance.now()) / 1000 % 864000, l = []; for (let i = 0; i < M.cant; i++) { const tam = M.tam * [1, .8, .64][i], d = CAM.donde(M.m, M.vuelta, seg, i, tam), p = d.pts; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let j = 0; j < p.length; j += 2) { p[j] = (p[j] - cx) / tam; p[j + 1] = (cy - p[j + 1]) / tam; x0 = Math.min(x0, p[j]); x1 = Math.max(x1, p[j]); y0 = Math.min(y0, p[j + 1]); y1 = Math.max(y1, p[j + 1]); }
+      const T = tam * e, cel = (v, t, c) => Math.floor((v * T + t / 2) / c), a = Math.max(0, cel(x0 - 2, this.W, this.cw)), b = Math.max(0, cel(y0 - 2, this.H, this.ch)), c = Math.min(this.gx, cel(x1 + 2, this.W, this.cw) + 1), f = Math.min(this.gy, cel(y1 + 2.2, this.H, this.ch) + 1); if (c <= a || f <= b) continue;
+      const col = M.m.c.map(rgb), u = { uRes: [this.W, this.H], uCelda: [this.cw, this.ch], uT: [(seg + i * 3.3) % 3220], uTam: [T], uV: [i], uEst: d.est, uCiclo: [0], uP: p }; col.forEach((h, j) => { u['uC' + j] = h; }); l.push({ u, caja: [a, b, c, f] }); } return l; }
+  _mascotas(destino) { if (!this.listo(this.masc.id)) return; const P = this.programa(this.masc.id); this._tx(1, null); this._tx(0, null); for (const x of this.lasMascotas()) { const gl = this.gl, u = this._u(P), [a, b, c, d] = x.caja; gl.useProgram(P.p); for (const k in x.u) if (u[k]) { const v = x.u[k]; k === 'uP' ? gl.uniform2fv(u.uP, v) : gl['uniform' + v.length + 'fv'](u[k], v); } gl.bindFramebuffer(gl.FRAMEBUFFER, destino); gl.viewport(a, b, c - a, d - b); gl.drawArrays(gl.TRIANGLES, 0, 3); } }
   _bucle(a) { this.raf = requestAnimationFrame(this._bucle); this._ritmo(a); const dt = a - this.ult; if (dt < 1000 / (this.nivel > 1 ? Math.min(30, this.o.fps) : this.o.fps) - 1.5) return; this.ult = a; this.paso(Math.min(dt, 100) / 1000); }
   // Si el equipo no llega a unos 26 cuadros por segundo (30 no cuenta: es el tope que ponen algunos navegadores con bateria) de forma sostenida, baja la resolucion; al segundo escalon, tambien los cuadros. No vuelve a subir: ir y venir se nota mas.
   _ritmo(a) { const d = a - this.antes; this.antes = a; if (this.cpu || this.o.ancho || this.o.fija || this.nivel > 1 || !(d < 250) || !this.visto) return; this.sR = (this.sR || 0) + d; this.nR = (this.nR || 0) + 1; if (this.nR < 45) return; const p = this.sR / this.nR; this.sR = this.nR = 0; if (p > 38) { if (++this.malos > 1) { this.malos = 0; this.nivel++; this.medir(); } } else this.malos = 0; }
@@ -243,7 +267,7 @@ class Motor {
 }
 // Imagen fija a la resolucion que se pida.
 function foto(cfg, ancho, alto, t = 27.9, tg = .35, tipo = 'image/png') { const c = document.createElement('canvas'), m = new Motor(c, cfg, { ancho, alto, t, tg, conservar: true }); if (m.cpu) return new Promise(r => { m.cpu.espera = r; m.dibujar(); }).then(() => new Promise(r => m.cv.toBlob(b => { m.destruir(); r(b); }, tipo, .9))); m.dibujar(); return new Promise(r => c.toBlob(b => { m.destruir(); r(b); }, tipo, .9)); }
-const K3RN = g.K3RN = { ESCENAS: ESC, girar, DE_IMAGEN, ANIMA, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA }, sinPlaca: false };
+const K3RN = g.K3RN = { ESCENAS: ESC, MASCOTAS: MAS, girar, DE_IMAGEN, ANIMA, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA }, sinPlaca: false };
 // ?motor=cpu fuerza el respaldo: sirve para probarlo y para quien tenga problemas con su placa.
 try { K3RN.sinPlaca = /[?&]motor=cpu\b/.test(location.search) && typeof document !== 'undefined'; } catch { }
 })(typeof window === 'undefined' ? self : window);

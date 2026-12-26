@@ -4,7 +4,7 @@
 'use strict';
 if (!matchMedia('(hover: hover) and (pointer: fine) and (min-width: 821px)').matches) return;
 const R = document.documentElement; R.classList.add('riel');
-const NOMBRES = { hero: 'Inicio', indice: 'Destacados', galeria: 'Galería', toque: 'Tu texto', imagen: 'Tu imagen', escenario: 'En tu escritorio', descargar: 'Descargar', dudas: 'Dudas' }, FILA = 12, SIGNOS = '@#%&$8WBM0';
+const NOMBRES = { hero: 'Inicio', indice: 'Destacados', galeria: 'Galería', toque: 'Tu texto', imagen: 'Tu imagen', mascotas: 'Mascotas', escenario: 'En tu escritorio', descargar: 'Descargar', dudas: 'Dudas' }, FILA = 12, SIGNOS = '@#%&$8WBM0';
 addEventListener('DOMContentLoaded', () => {
   const caja = document.createElement('div'); caja.id = 'riel'; caja.setAttribute('aria-hidden', 'true'); caja.innerHTML = '<pre class="off"></pre><i><pre class="on"></pre></i><b></b>'; document.body.append(caja);
   const [off, per, eti] = caja.children, on = per.firstChild; let vh = 1, tope = 1, alto = 1, secs = [], dada = -1, pedido = 0, agarre = null, nombre = '';

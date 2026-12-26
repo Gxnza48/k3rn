@@ -96,7 +96,12 @@ final class Fondo {
         vista.web.frame = NSRect(origin: .zero, size: s.frame.size); vista.web.autoresizingMask = [.width, .height]; ventana.contentView = vista.web; ventana.setFrame(s.frame, display: true); ventana.orderFrontRegardless()
         vista.alCargar = { [weak self] in guard let f = self else { return }; f.cargado = true; f.quieto = nil; f.mandar() }
     }
-    func mandar() { if cargado { vista.enviar(["t": "fondo", "fondo": Config.fondo(pantalla), "fps": Config.ajuste("fps", 30)]) } }
+    func mandar() { if cargado { vista.enviar(["t": "fondo", "fondo": Config.fondo(pantalla), "fps": Config.ajuste("fps", 30), "mascota": mascota()]) } }
+    // Cada pantalla es una pagina aparte: con las mismas medidas y el mismo reloj, todas calculan el mismo recorrido. AppKit cuenta la y para arriba.
+    func mascota() -> Dic {
+        let l = NSScreen.screens, alto = l.first?.frame.maxY ?? 0
+        return ["id": Config.ajuste("mascota", ""), "tam": Config.ajuste("mascotaTam", 2), "cant": Config.ajuste("mascotaCant", 1), "yo": l.firstIndex { $0.clave == clave } ?? 0, "pantallas": l.map { [$0.frame.minX, alto - $0.frame.maxY, $0.frame.width, $0.frame.height, alto - $0.visibleFrame.minY].map { Double($0) } }]
+    }
     func pausa(_ v: Bool) { if cargado, quieto != v { quieto = v; vista.enviar(["t": v ? "pausa" : "sigue"]) } }
     func protector(_ si: Bool) { ventana.level = si ? .screenSaver : Fondo.nivel; ventana.ignoresMouseEvents = !si; if si { ventana.orderFrontRegardless() } }
     func cerrar() { vista.cerrar(); ventana.orderOut(nil); ventana.close() }
@@ -161,8 +166,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     func enviar(_ o: Dic) { if lista { vista?.enviar(o) } else { cola.append(o) } }
     func enviarEstado() { if lista { vista?.enviar(estado()) } }
     func estado() -> Dic {
-        let p: [Dic] = NSScreen.screens.enumerated().map { i, s in ["id": s.clave, "nombre": s.localizedName, "x": s.frame.minX, "y": s.frame.minY, "ancho": Int(s.frame.width * s.backingScaleFactor), "alto": Int(s.frame.height * s.backingScaleFactor), "principal": i == 0, "fondo": Config.fondo(s)] }
-        return ["t": "estado", "version": Novedad.mia, "pantallas": p, "mios": Config.d["mios"] ?? [Any](), "favoritos": Config.d["favoritos"] ?? [Any](), "ajustes": ["inicio": SMAppService.mainApp.status == .enabled, "juego": Config.ajuste("juego", true), "bateria": Config.ajuste("bateria", false), "fps": Config.ajuste("fps", 30), "protector": Config.ajuste("protector", false), "minutos": Config.ajuste("minutos", 5), "cambio": Config.ajuste("cambio", 0), "cambioDe": Config.ajuste("cambioDe", 0), "cambioGrupo": Config.ajuste("cambioGrupo", ""), "clave": false] as Dic]
+        let p: [Dic] = NSScreen.screens.enumerated().map { i, s in ["id": s.clave, "nombre": s.localizedName, "x": s.frame.minX, "y": (NSScreen.screens.first?.frame.maxY ?? 0) - s.frame.maxY, "anchoPt": s.frame.width, "altoPt": s.frame.height, "ancho": Int(s.frame.width * s.backingScaleFactor), "alto": Int(s.frame.height * s.backingScaleFactor), "principal": i == 0, "fondo": Config.fondo(s)] }
+        return ["t": "estado", "version": Novedad.mia, "pantallas": p, "mios": Config.d["mios"] ?? [Any](), "favoritos": Config.d["favoritos"] ?? [Any](), "ajustes": ["inicio": SMAppService.mainApp.status == .enabled, "juego": Config.ajuste("juego", true), "bateria": Config.ajuste("bateria", false), "fps": Config.ajuste("fps", 30), "protector": Config.ajuste("protector", false), "minutos": Config.ajuste("minutos", 5), "cambio": Config.ajuste("cambio", 0), "cambioDe": Config.ajuste("cambioDe", 0), "cambioGrupo": Config.ajuste("cambioGrupo", ""), "mascota": Config.ajuste("mascota", ""), "mascotaTam": Config.ajuste("mascotaTam", 2), "mascotaCant": Config.ajuste("mascotaCant", 1), "clave": false] as Dic]
     }
     func mensaje(_ m: Dic) {
         switch m["t"] as? String {
@@ -176,7 +181,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         case "ajustes":
             for (k, v) in m["a"] as? Dic ?? [:] {
                 if k == "inicio" { do { if v as? Bool == true { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { anotar("inicio: \(error)"); vista?.enviar(["t": "aviso", "texto": "macOS no lo permitió"]) } }
-                else if ["juego", "bateria", "fps", "protector", "minutos", "cambio", "cambioDe", "cambioGrupo"].contains(k) { Config.poner(k, v); if k == "cambio" { Config.d["cambiado"] = Date().timeIntervalSince1970 } }
+                else if ["juego", "bateria", "fps", "protector", "minutos", "cambio", "cambioDe", "cambioGrupo", "mascota", "mascotaTam", "mascotaCant"].contains(k) { Config.poner(k, v); if k == "cambio" { Config.d["cambiado"] = Date().timeIntervalSince1970 } }
             }
             Config.guardar(); fondos.forEach { $0.mandar() }; revisar(); enviarEstado()
         case "bloqueo":
@@ -299,8 +304,8 @@ enum Prueba {
         anotar("sigue abierta: " + (await js(u, "return document.getElementById('ver-d').textContent"))); try? Data("no actualizo".utf8).write(to: carpeta.appendingPathComponent("no-actualizo.txt")); NSApp.terminate(nil) } }
     static func correr(_ a: App) { Task { @MainActor in
         await espera(8); let f = a.fondos[0].vista; ve("webgl2", await js(f, "return !!window.K3RN_MOTOR") == "1", await js(f, "const g=document.createElement('canvas').getContext('webgl2'); return g ? g.getParameter(g.VERSION) : 'sin webgl2'"))
-        ve("tamano", true, await js(f, "return [innerWidth,innerHeight,devicePixelRatio,document.querySelector('canvas').width].join(' ')")); let u = a.vista!; for _ in 0..<40 { if await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "100" { break }; await espera(0.5) }
-        ve("miniaturas", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "100", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length"))
+        ve("tamano", true, await js(f, "return [innerWidth,innerHeight,devicePixelRatio,document.querySelector('canvas').width].join(' ')")); let u = a.vista!; for _ in 0..<40 { if await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "\(a.coleccion.count)" { break }; await espera(0.5) }
+        ve("miniaturas", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length") == "\(a.coleccion.count)", await js(u, "return [...document.querySelectorAll('#muro img')].filter(i=>i.naturalWidth).length"))
         ve("pantallas", await js(u, "return document.querySelector('#pantallas').innerText.length") != "0", await js(u, "return document.querySelector('#pantallas').innerText.replace(/\\n/g,' ')")); await foto(u, "app"); await pedir("con-ventana")
         let sc = await js(u, "const l=document.querySelector('.lado'), p=document.getElementById('panel'); l.scrollTop=300; p.scrollTop=300; const r=l.scrollTop+' '+p.scrollTop+' '+(l.clientHeight<innerHeight); l.scrollTop=0; p.scrollTop=0; return r"); ve("scroll", sc == "300 300 true", sc); await espera(0.8)
         _ = await js(u, "document.querySelector('.carta[data-id=donut]').dispatchEvent(new PointerEvent('pointerenter',{pointerType:'mouse'})); return 1"); await espera(1.5); let h0 = Int(await js(u, "return K3RN_HOVER.cuadros")) ?? 0; await espera(1); let h1 = Int(await js(u, "return K3RN_HOVER.cuadros")) ?? 0; ve("hover anima", h1 - h0 > 15, "\(h1 - h0) fps"); _ = await js(u, "document.querySelector('.carta[data-id=donut]').dispatchEvent(new PointerEvent('pointerleave')); return 1")
@@ -318,6 +323,7 @@ enum Prueba {
         _ = await js(u, "document.getElementById('v-ajustes').click(); return 1"); await espera(0.6); await foto(u, "ajustes"); a.ventana?.performClose(nil); await espera(1.5); ve("cerrar libera la ventana", a.vista == nil)
         a.revisar(); await espera(1); var c0 = await cuadros(f); await espera(5); var c1 = await cuadros(f); ve("anima", c1 - c0 > 40, "\(Double(c1 - c0) / 5) fps, visible \(a.fondos[0].ventana.occlusionState.contains(.visible))"); await foto(f, "fondo"); await pedir("escritorio")
         a.manual = true; a.revisar(); await espera(1); c0 = await cuadros(f); await espera(2); c1 = await cuadros(f); ve("pausa", c1 == c0, "\(c1 - c0) cuadros"); a.manual = false; a.revisar(); await espera(1); c0 = await cuadros(f); await espera(2); c1 = await cuadros(f); ve("retoma", c1 > c0, "\(c1 - c0) cuadros")
+        a.mensaje(["t": "ajustes", "a": ["mascota": "medusa", "mascotaTam": 3, "mascotaCant": 2] as Dic]); await espera(2.5); let mm = await js(f, "const m=window.K3RN_MOTOR; return m.masc ? m.masc.id+' '+m.listo(m.masc.id)+' '+m.lasMascotas().length : 'sin mascota'"); ve("mascota", mm == "@medusa true 2", mm); await foto(f, "mascota"); a.mensaje(["t": "ajustes", "a": ["mascota": ""] as Dic]); await espera(0.6); ve("sin mascota", await js(f, "return K3RN_MOTOR.masc === null") == "1")
         a.entrarProtector(); await espera(2); await pedir("protector"); ve("protector", a.enProtector && a.fondos[0].ventana.level == .screenSaver); await pedir("raton"); await espera(1); ve("protector cierra con el mouse", !a.enProtector)
         a.abrir(); await espera(3); ve("reabre la ventana", a.lista); try? (r.joined(separator: "\n") + "\n").write(to: carpeta.appendingPathComponent("resultado.txt"), atomically: true, encoding: .utf8); NSApp.terminate(nil) } }
 }

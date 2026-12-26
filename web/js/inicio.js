@@ -11,7 +11,7 @@ const estudio = f => '/estudio?f=' + (f.id && por(f.id) ? f.id : '') , enlace = 
 // --- Contenido
 // En las fiestas (8 de diciembre a 6 de enero) nieva sobre el titulo y el indice arranca con los navidenos. Despues se apaga solo.
 const hoy = new Date(), md = (hoy.getMonth() + 1) * 100 + hoy.getDate(), fiestas = md >= 1208 || md <= 106;
-const DEST = [...(fiestas ? ['nevada', 'copas'] : ['eclipse', 'medusas']), 'horizonte', 'auto', 'cordillera', 'memento', 'galaxia', 'pelota', 'tormenta', 'gato', 'luciernagas', 'robot', 'donut', 'pulsar'].map(por);
+const DEST = [...(fiestas ? ['nevada', 'copas'] : ['eclipse', 'medusas']), 'noche-estrellada', 'horizonte', 'companero', 'faroles', 'memento', 'sakura', 'tormenta', 'pileta', 'gato', 'hilos', 'donut', 'pulsar'].map(por);
 const lista = $('#lista'); DEST.forEach(f => { const li = document.createElement('li'); li.textContent = f.nombre; lista.append(li); }); const items = [...lista.children];
 $('#indice').style.height = `calc(100vh + ${DEST.length * (movil ? 34 : 48)}vh)`;
 const muro = $('#muro'); F.forEach((f, i) => { const a = document.createElement('a'), im = document.createElement('img'), s = document.createElement('span'); a.href = estudio(f); a.dataset.i = i; im.sizes = '(max-width: 820px) 50vw, ' + ([1, 8].includes((i + 1) % 10) ? '50vw' : '25vw'); im.srcset = `/posters/m/${f.id}.webp 600w, /posters/${f.id}.webp 1200w`; im.src = `/posters/${f.id}.webp`; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.width = 960; im.height = 600; s.textContent = f.nombre; a.append(im, s); muro.append(a); });
@@ -36,7 +36,7 @@ const HERO = { ...por('k3rn'), ...(fiestas ? { capa: 'nieve', atras: '#8f98b0', 
 const tinta = c => c.forEach((v, i) => document.documentElement.style.setProperty('--c' + i, v));
 function poner(k, cfg, dur) { if (k === clave || !m) return; if (dur > 0 && !m.listo(cfg.escena)) return; clave = k; m.poner(cfg, quieto ? 0 : dur); tinta(cfg.c); }
 
-const sec = Object.fromEntries(['hero', 'indice', 'galeria', 'toque', 'imagen', 'escenario', 'descargar', 'dudas'].map(i => [i, document.getElementById(i)])); let geo = {}, altoItem = 1, vh = innerHeight, y = scrollY, ys = scrollY, mx = 0, my = 0, tx = 0, ty = 0;
+const sec = Object.fromEntries(['hero', 'indice', 'galeria', 'toque', 'imagen', 'mascotas', 'escenario', 'descargar', 'dudas'].map(i => [i, document.getElementById(i)])); let geo = {}, altoItem = 1, vh = innerHeight, y = scrollY, ys = scrollY, mx = 0, my = 0, tx = 0, ty = 0;
 const medir = () => { vh = innerHeight; for (const k in sec) { const r = sec[k].getBoundingClientRect(); geo[k] = { t: r.top + scrollY, h: r.height }; } altoItem = items[0].offsetHeight; m && m.medir(); };
 addEventListener('resize', medir); addEventListener('load', medir); document.fonts?.ready.then(medir); new ResizeObserver(medir).observe(document.body); medir();
 addEventListener('scroll', () => { y = scrollY; }, { passive: true }); addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { tx = e.clientX / innerWidth * 2 - 1; ty = 1 - e.clientY / innerHeight * 2; } }, { passive: true });
@@ -59,7 +59,7 @@ function cuadro() {
     else if (medio < geo.escenario.t + geo.escenario.h * .4) { m.o.densidad = dens; D.zoom = 1; D.y = YM; if (clave.startsWith('mio-') && clave !== 'mio-' + mioVer) { clave = 'mio-' + mioVer; m.poner(mio, 0); tinta(mio.c); } else poner('mio-' + mioVer, mio, .8); if (!m.listo('texto')) m.programa('texto'); }
     else { m.o.densidad = DB; D.zoom = 1; D.kern = quieto ? 0 : 1.1 * (1 - suave(lim((ys + vh * .9 - geo.descargar.t) / (geo.descargar.h * .8)))); poner('cierre', CIERRE, .8); }
     if (m.visto) estilo(m.cv, 'opacity', op); if (od !== m.o.densidad) m.medir(); }
-  escenario(); conImagen();
+  escenario(); conImagen(); conMascotas();
 }
 
 // --- Dos pantallas, un juego y el protector
@@ -86,11 +86,18 @@ function crearImg() { if (mi) return true; if (mi === false) return false; if (!
 function conImagen() { const g = geo.imagen; if (ys + vh * 1.3 < g.t || ys > g.t + g.h) { mi && mi.parar(); return; } if (mi === false) return;
   if (!crearImg()) return;
   quieto || document.hidden ? mi.parar() : mi.andar(); }
+// --- Mascotas: tres monitores de mentira y una que los cruza. Se arma en los ratos libres, como el resto.
+let corral = null, bicho = 'medusa'; const PANT = movil ? [{ x: 0, y: 0, ancho: 1920, alto: 1080, fondo: 'pileta' }, { x: 0, y: 1080, ancho: 1920, alto: 1080, fondo: 'noche-estrellada' }] : [{ x: 0, y: 0, ancho: 1080, alto: 1700, fondo: 'charco' }, { x: 1080, y: 180, ancho: 2240, alto: 1260, fondo: 'noche-estrellada' }, { x: 3320, y: 560, ancho: 1500, alto: 940, fondo: 'pileta' }];
+Object.entries(K3RN.MASCOTAS).forEach(([i, x]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x.nombre; b.setAttribute('aria-pressed', i === bicho); b.style.setProperty('--b', `linear-gradient(120deg,${x.c})`); b.onclick = () => { bicho = i; $$('#bichos button').forEach(y => y.setAttribute('aria-pressed', y === b)); corral && corral.mascota({ id: i, tam: 2, cant: 1 }); }; $('#bichos').append(b); });
+// Firefox compila en el mismo hilo que mueve la pagina, medio segundo por fondo: ahi se espera a que el scroll este quieto.
+let movio = 0; addEventListener('scroll', () => { movio = performance.now(); }, { passive: true }); const enMarcha = () => !!m && !m.cpu && !m.par && performance.now() - movio < 450;
+function crearCorral() { if (corral) return; corral = K3RN_CORRAL($('#corral'), { fps: 40, aumento: movil ? 1.9 : 1.7, espera: enMarcha }); corral.mascota({ id: bicho, tam: 2, cant: 1 }); corral.pantallas(PANT.map(p => ({ ...p, fondo: por(p.fondo) }))); }
+function conMascotas() { const g = geo.mascotas; if (ys + vh * 1.15 < g.t || ys > g.t + g.h) { corral && corral.parar(); return; } if (!corral) { if (Math.abs(y - ys) > 40) return; crearCorral(); } quieto || document.hidden ? corral.parar() : corral.andar(); }
 // Todo lo de mas abajo se arma de a una cosa, en los ratos libres y apenas se ve la portada. Antes se armaba al llegar
 // con el scroll y la pagina se congelaba hasta un segundo.
 function preparar() { if (m.cpu) return; const libre = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 1500 }) : f => setTimeout(f, 60), listo = x => x && (x.visto || x.cpu);
-  const pasos = [...DEST.slice(0, 3).map(f => () => { m.programa(f.escena); return () => m.listo(f.escena); }), () => { m.programa('texto'); return () => m.listo('texto'); }, () => { m.silueta(mio); }, () => { if (!cImg) usarImg(deEmoji(EJ[0][0]), EJ[0][1]); }, () => { crearImg(); return () => !mi || listo(mi); }, () => { crearPantallas(); m1 && m1.dibujar(); return () => !m1 || listo(m1); }, () => { m2 && m2.dibujar(); return () => !m2 || listo(m2); }, ...DEST.slice(3).map(f => () => { m.programa(f.escena); return () => m.listo(f.escena); })];
-  const sigue = () => { const p = pasos.shift(); if (!p) return; let ok; try { ok = p(); } catch { } const mira = () => (!ok || ok() ? (m.par ? libre(sigue) : setTimeout(() => libre(sigue), 350)) : setTimeout(mira, 60)); mira(); }; libre(sigue); }
+  const pasos = [...DEST.slice(0, 3).map(f => () => { m.programa(f.escena); return () => m.listo(f.escena); }), () => { m.programa('texto'); return () => m.listo('texto'); }, () => { m.silueta(mio); }, () => { if (!cImg) usarImg(deEmoji(EJ[0][0]), EJ[0][1]); }, () => { crearImg(); return () => !mi || listo(mi); }, () => { crearPantallas(); m1 && m1.dibujar(); return () => !m1 || listo(m1); }, () => { m2 && m2.dibujar(); return () => !m2 || listo(m2); }, () => { const t = Date.now(); crearCorral(); return () => corral.listo || Date.now() - t > 9000; }, ...DEST.slice(3).map(f => () => { m.programa(f.escena); return () => m.listo(f.escena); })];
+  const sigue = () => { if (enMarcha()) { setTimeout(sigue, 200); return; } const p = pasos.shift(); if (!p) return; let ok; try { ok = p(); } catch { } const mira = () => (!ok || ok() ? (m.par ? libre(sigue) : setTimeout(() => libre(sigue), 350)) : setTimeout(mira, 60)); mira(); }; libre(sigue); }
 requestAnimationFrame(cuadro);
 
 // --- Galeria: un unico motor que salta a la tarjeta que se esta mirando
@@ -109,7 +116,7 @@ addEventListener('scroll', () => { clearTimeout(rueda); clearTimeout(esp); if (e
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { px = e.clientX; py = e.clientY; } }, { passive: true }); document.documentElement.addEventListener('pointerleave', () => { px = -1; });
 muro.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !rueda) mirar(e.target.closest('a')); }); muro.addEventListener('pointerleave', () => { if (!rueda) mirar(null); }); muro.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) mirar(e.target.closest('a')); });
 if (matchMedia('(hover: none)').matches) { const io = new IntersectionObserver(v => { for (const x of v) { if (x.isIntersecting) tacto = x.target; else if (tacto === x.target) tacto = null; } }, { rootMargin: '-46% 0px -46% 0px' }); $$('#muro a').forEach(a => io.observe(a)); }
-window.__k = { get m() { return m; }, get mg() { return mg; }, geo };
+window.__k = { get m() { return m; }, get mg() { return mg; }, get corral() { return corral; }, geo };
 })();
 
 // macOS bloquea la primera apertura sin explicar como seguir: los pasos aparecen junto con la descarga.

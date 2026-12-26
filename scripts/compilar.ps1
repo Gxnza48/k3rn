@@ -7,9 +7,9 @@ if (-not (Test-Path "$lib\WebView2Loader.dll")) {
 }
 foreach ($d in 'WebView2Loader.dll', 'Microsoft.Web.WebView2.Core.dll') { if ((Get-AuthenticodeSignature "$lib\$d").Status -ne 'Valid') { throw "$d sin firma valida de Microsoft" } }
 if (Test-Path $b) { Remove-Item $b -Recurse -Force }; New-Item -ItemType Directory "$b\ui\css", "$b\ui\js" | Out-Null
-Copy-Item "$lib\*.dll" $b; Copy-Item "$r\app\ui\*" "$b\ui" -Recurse; Copy-Item "$r\web\motor" "$b\ui\motor" -Recurse; Copy-Item "$r\web\fuentes" "$b\ui\fuentes" -Recurse; Copy-Item "$r\web\css\base.css", "$r\web\css\panel.css" "$b\ui\css"; Copy-Item "$r\web\js\panel.js" "$b\ui\js"
+Copy-Item "$lib\*.dll" $b; Copy-Item "$r\app\ui\*" "$b\ui" -Recurse; Copy-Item "$r\web\motor" "$b\ui\motor" -Recurse; Copy-Item "$r\web\fuentes" "$b\ui\fuentes" -Recurse; Copy-Item "$r\web\css\base.css", "$r\web\css\panel.css" "$b\ui\css"; Copy-Item "$r\web\js\panel.js", "$r\web\js\corral.js" "$b\ui\js"
 node "$r\scripts\datos.mjs" "$b\ui\motor\datos.json"; if ($LASTEXITCODE) { throw 'fallo datos.mjs' }
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32manifest:$r\app\app.manifest" "/win32icon:$r\app\k3rn.ico" "/out:$b\K3rn.exe" "/r:$lib\Microsoft.Web.WebView2.Core.dll" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Web.Extensions.dll "$r\app\K3rn.cs" "$r\app\Motor.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32manifest:$r\app\app.manifest" "/win32icon:$r\app\k3rn.ico" "/out:$b\K3rn.exe" "/r:$lib\Microsoft.Web.WebView2.Core.dll" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Web.Extensions.dll "$r\app\K3rn.cs" "$r\app\Motor.cs" "$r\app\Sonido.cs"
 if ($LASTEXITCODE) { throw 'no compilo' }; Copy-Item "$b\K3rn.exe" "$b\K3rn.scr"
 $n = @("$env:LOCALAPPDATA\tauri\NSIS\makensis.exe", "${env:ProgramFiles(x86)}\NSIS\makensis.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1; if (-not $n) { throw 'falta NSIS' }
 Push-Location "$r\app"; & $n /V2 /INPUTCHARSET UTF8 instalador.nsi; $c = $LASTEXITCODE; Pop-Location; if ($c) { throw 'fallo el instalador' }

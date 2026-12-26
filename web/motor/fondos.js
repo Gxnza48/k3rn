@@ -4,6 +4,27 @@ const f = (id, nombre, escena, c, o = {}) => ({ id, ...g.K3RN.normalizar({ nombr
 g.K3RN_FONDOS = [
 f('etiqueta', 'Etiqueta', 'etiqueta', 'fff573 ff9e33 ff548f cc9eff'),
 f('tormenta', 'Tormenta', 'rayo', '33f2ff 526bff c747ff ff5c8c', { capa: 'lluvia', atras: '#2b3a78', rayos: 1, glitch: .5, giro: 1.1, brillo: .6 }),
+// Los planos van arriba de todo: la coleccion arrancaba con veinte objetos girando seguidos.
+f('companero', 'Compañero de código', 'companero', 'e8926f ffd9b8 9db4d8 565b6b', { letras: 'terminal', capa: 'nada', fondo: '#0b0b0d', brillo: .35, densidad: 15 }),
+f('noche-estrellada', 'Noche estrellada', 'remolinos', 'fff3b0 ffd34d 5aa0f0 1f3a9a', { capa: 'nada', fondo: '#01030d', brillo: .5, densidad: 10 }),
+f('sakura', 'Sakura', 'sakura', 'fff0f5 ffb3cf f0709f 8a4a6a', { capa: 'nada', fondo: '#07030a', brillo: .45, densidad: 10 }),
+f('seda', 'Seda', 'seda', 'ffd0b0 ff6f91 a94de0 3f4dd8', { capa: 'nada', brillo: .4, densidad: 10 }),
+f('faroles', 'Faroles', 'faroles', 'fff2b8 ffb347 ff6a2b 3a4a80', { capa: 'nada', fondo: '#02040c', brillo: .8, densidad: 10 }),
+f('mar-de-nubes', 'Mar de nubes', 'nubes', 'fff8e0 ffc9a8 c78ad0 4a5ab0', { capa: 'nada', fondo: '#03040f', brillo: .5, densidad: 10 }),
+f('charco', 'Lluvia en el charco', 'charco', 'fff6d8 8fe0ff 3f8fe0 1c3f80', { capa: 'nada', fondo: '#01050c', brillo: .45, densidad: 10 }),
+f('trigal', 'Trigal', 'pasto', 'fff2a8 ffc04d f0783d 7a3a6a', { capa: 'nada', fondo: '#0a0410', brillo: .45, densidad: 10 }),
+f('hilos', 'Hilos', 'hilos', '8ffff0 4db8ff 8a6bff ff6bc0', { capa: 'nada', brillo: .7, densidad: 9 }),
+f('tinta', 'Tinta en agua', 'tinta', 'ffe08a ff6f7d a04de0 2f7af0', { capa: 'nada', brillo: .5, densidad: 10 }),
+f('pileta', 'Fondo de pileta', 'caustica', 'f4fffb 8ff5ec 2fc0e0 1470b8', { capa: 'nada', fondo: '#011018', brillo: .45, densidad: 10 }),
+f('perseidas', 'Perseidas', 'perseidas', 'fffbe0 ffd08a 8fa8ff 3a4a90', { capa: 'nada', fondo: '#01020a', brillo: .65, densidad: 9 }),
+f('vitral', 'Vitral', 'vitral', 'ffd84d ff6a4d d0408f 3f7de0', { capa: 'nada', brillo: .5, densidad: 10 }),
+f('lomas', 'Lomas con niebla', 'lomas', 'fff0c8 ffb08a c06a9a 4a4a90', { capa: 'nada', fondo: '#05040c', brillo: .4, densidad: 10 }),
+f('girasol', 'Girasol infinito', 'girasol', 'fff59a ffb52e f0602b 8a2f5a', { capa: 'nada', brillo: .5, densidad: 9, letras: 'puntos' }),
+f('nebulosa', 'Nebulosa', 'nebulosa', 'ffffff ffb0a0 d05ad8 3a5ae0', { capa: 'nada', fondo: '#020108', brillo: .6, densidad: 9 }),
+f('bokeh', 'Luces lejanas', 'bokeh', 'ffe6a0 ff9a5a ff5a9a 5aa8ff', { capa: 'nada', brillo: .7, densidad: 10 }),
+f('olas-de-papel', 'Olas de papel', 'escamas', 'f0fff8 8fe8dc 3aa0d0 2a4aa0', { capa: 'nada', fondo: '#020812', brillo: .4, densidad: 9 }),
+f('mosaico', 'Mosaico', 'mosaico', 'c8fff0 4de0c8 4a8af0 8a4de0', { capa: 'nada', brillo: .4, densidad: 10 }),
+f('respira', 'Respira', 'respira', 'ffffff ffc8e0 a88aff 4a6ae0', { capa: 'nada', brillo: .7, densidad: 10 }),
 f('horizonte', 'Horizonte de sucesos', 'agujero', 'fff4d6 ffb347 ff5a1f 7a1633', { capa: 'nada', brillo: .75, densidad: 12 }),
 f('memento', 'Memento', 'calavera', 'fff1e0 ffc9a3 ff6a4d 8c1d3f', { capa: 'codigo', atras: '#3a1420', capaInt: .45 }),
 f('cordillera', 'Cordillera', 'cordillera', 'ffe66d ff7a59 e0357f 4b2a8c', { fondo: '#05020d', brillo: .6, densidad: 12 }),
@@ -104,16 +125,17 @@ f('luciernagas', 'Luciérnagas', 'luciernagas', 'f8ffb0 c4f05a 3fa06b 12403f', {
 f('constelacion', 'Constelaciones', 'constelacion', 'ffffff b8d8ff 6b8cff 5a3fb0', { capa: 'nada', fondo: '#01020a', brillo: .6, densidad: 10 }),
 ];
 // Los de la ultima tanda: tienen su propio filtro. Se reemplaza la lista entera en cada tanda.
-g.K3RN_NUEVOS = 'copas gato auto camara helado bombita velero ballena tecla ventana graves luciernagas constelacion'.split(' ');
+g.K3RN_NUEVOS = 'companero noche-estrellada sakura seda faroles mar-de-nubes charco trigal hilos tinta pileta perseidas vitral lomas girasol nebulosa bokeh olas-de-papel mosaico respira'.split(' ');
 // Para los filtros de la galeria y de la app. Cada fondo va en un solo grupo: scripts/datos.mjs falla si falta alguno.
 g.K3RN_GRUPOS = Object.fromEntries(Object.entries({
+Ambiente: 'seda tinta hilos vitral bokeh mosaico girasol olas-de-papel respira pileta charco faroles interferencia plasma caleidoscopio',
 Navidad: 'regalo muneco baston nevada nochebuena brindis copas',
-Espacio: 'horizonte galaxia saturno anillos agujero-azul salto despegue ovni eclipse constelacion',
-Naturaleza: 'cordillera bajo-cero mar-nocturno medusas pulpo ballena gato luciernagas aurora fogon magma tormenta desierto bosque celulas curvas papel lirio',
-Código: 'etiqueta k3rn prompt matriz llaves numeral hola-mundo error-404 binario circuito metropolis radar tecla',
+Espacio: 'horizonte galaxia saturno anillos agujero-azul salto despegue ovni eclipse constelacion nebulosa perseidas',
+Naturaleza: 'noche-estrellada sakura mar-de-nubes trigal lomas cordillera bajo-cero mar-nocturno medusas pulpo ballena gato luciernagas aurora fogon magma tormenta desierto bosque celulas curvas papel lirio',
+Código: 'companero etiqueta k3rn prompt matriz llaves numeral hola-mundo error-404 binario circuito metropolis radar tecla',
 Objetos: 'donut riso mecanismo plano cubo-magico azar jaque quilates campeon corona ancla filo mate hora avioncito pelota robot player-uno auto camara helado bombita velero',
 Música: 'guitarra casete vinilo auriculares pulsar graves',
 Actitud: 'con-carino con-bronca rock paz punio memento vhs fantasma buu pulso vigia ventana',
-Abstracto: 'hipercubo nudo moebius giroide cristal tunel interferencia plasma laberinto caleidoscopio doble-helice',
+Abstracto: 'hipercubo nudo moebius giroide cristal tunel laberinto doble-helice',
 }).map(([k, v]) => [k, v.split(' ')]));
 })(window);
