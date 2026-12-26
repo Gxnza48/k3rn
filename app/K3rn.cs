@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Diagnostics; using 
 using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Threading.Tasks; using System.Web.Script.Serialization; using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core; using Microsoft.Win32;
 using Dic = System.Collections.Generic.Dictionary<string, object>;
-[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.8.0.0")]
+[assembly: System.Reflection.AssemblyTitle("K3rn")] [assembly: System.Reflection.AssemblyProduct("K3rn")] [assembly: System.Reflection.AssemblyVersion("1.9.0.0")]
 
 static class Win {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -203,8 +203,11 @@ static class K3rn {
     foreach (Fondo f in fondos) { f.L = Pinta.Agregar(f.Handle, f.P.S.Bounds.Width, f.P.S.Bounds.Height); f.L.X = f.P.S.Bounds.X; f.L.Y = f.P.S.Bounds.Y; } Pinta.Escucha = Config.Si("musica", true); Soltar(); foreach (Fondo f in fondos) f.Mandar(); Pinta.Andar(); return true; }
   // Mascota elegida, con todas las pantallas donde anda. El piso es el borde de la barra de tareas; en el protector, el de la pantalla.
   static List<float[]> Suelos() { List<float[]> l = new List<float[]>(); foreach (Fondo f in fondos) { Rectangle b = f.P.S.Bounds; l.Add(new float[] { b.X, b.Y, b.Width, b.Height, enProtector ? b.Bottom : Win.Trabajo(b).Bottom }); } return l; }
-  static void Soltar() { if (Pinta == null) return; string id = Config.Aj("mascota", "") as string ?? ""; Mascota m = null; try { if (fondos.Count > 0 && ((Dic)Cfg.Datos["mascotas"]).ContainsKey(id)) m = new Mascota(id, Config.Num("mascotaTam", 2), Config.Num("mascotaCant", 1), Suelos()); } catch (Exception e) { Log("mascota: " + e.Message); } Pinta.Masc = m; Pinta.Despertar(); }
-  public static Dic MascotaPara(Pantalla p) { int yo = fondos.FindIndex(f => f.P == p); return yo < 0 ? null : new Dic { { "id", Config.Aj("mascota", "") }, { "tam", Config.Num("mascotaTam", 2) }, { "cant", Config.Num("mascotaCant", 1) }, { "pantallas", Suelos() }, { "yo", yo } }; }
+  // La 1.8.0 guardaba una sola mascota y un tamano de 1 a 3: quien ya la habia elegido la conserva.
+  static Dic Opciones() { Dic o = Config.Aj("mascotas", null) as Dic; if (o != null) return o; string id = Config.Aj("mascota", "") as string ?? ""; return new Dic { { "ids", id == "" ? new string[0] : new[] { id } }, { "cant", Config.Num("mascotaCant", 1) }, { "tam", new[] { 67, 100, 147 }[Math.Min(3, Math.Max(1, Config.Num("mascotaTam", 2))) - 1] } }; }
+  static bool Entra(Dic o, Pantalla p) { object x; if (enProtector && o.TryGetValue("prot", out x) && x is bool && !(bool)x) return false; System.Collections.IList l = o.TryGetValue("fuera", out x) ? x as System.Collections.IList : null; return l == null || !l.Contains(p.Id); }
+  static void Soltar() { if (Pinta == null) return; Mascota m = null; try { Dic o = Opciones(); List<float[]> todos = Suelos(), l = new List<float[]>(); for (int i = 0; i < fondos.Count; i++) { bool si = Entra(o, fondos[i].P); if (fondos[i].L != null) fondos[i].L.SinMascota = !si; if (si) l.Add(todos[i]); } if (l.Count > 0) { m = new Mascota(o, l); if (m.E.Count == 0) m = null; } } catch (Exception e) { m = null; Log("mascota: " + e.Message); } Pinta.Masc = m; Pinta.Despertar(); }
+  public static Dic MascotaPara(Pantalla p) { int yo = fondos.FindIndex(f => f.P == p); if (yo < 0) return null; Dic d = new Dic(Opciones()); d["pantallas"] = Suelos(); d["claves"] = fondos.ConvertAll(f => f.P.Id); d["yo"] = yo; if (!Entra(d, p)) d["ids"] = new string[0]; return d; }
   static bool enProtector; static int Fps { get { return Math.Min(240, Math.Max(10, Config.Num("fps", 30))); } }
   static void Bandeja() {
     ContextMenuStrip m = new ContextMenuStrip(); m.Items.Add("Abrir K3rn", null, delegate { Abrir(""); }); mPausa = new ToolStripMenuItem("Pausar fondos") { CheckOnClick = true }; mPausa.Click += delegate { manual = mPausa.Checked; Revisar(); }; m.Items.Add(mPausa); m.Items.Add("Cambiar fondos ahora", null, delegate { Cambiar(); }); m.Items.Add(new ToolStripSeparator()); m.Items.Add("Salir", null, delegate { Salir(); });
@@ -227,7 +230,7 @@ static class K3rn {
   public static void CerroVentana() { ventana = null; }
 
   static Dic Estado() { List<object> l = new List<object>(); foreach (Pantalla p in pantallas) l.Add(new Dic { { "id", p.Id }, { "nombre", p.Nombre }, { "x", p.S.Bounds.X }, { "y", p.S.Bounds.Y }, { "ancho", p.S.Bounds.Width }, { "alto", p.S.Bounds.Height }, { "principal", p.S.Primary }, { "fondo", Config.FondoDe(p) } });
-    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "version", Novedad.Mia }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "favoritos", Favoritos() }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "musica", Config.Si("musica", true) }, { "fps", Config.Num("fps", 30) }, { "cambio", Config.Num("cambio", 0) }, { "cambioDe", Config.Num("cambioDe", 0) }, { "cambioGrupo", Config.Aj("cambioGrupo", "") }, { "mascota", Config.Aj("mascota", "") }, { "mascotaTam", Config.Num("mascotaTam", 2) }, { "mascotaCant", Config.Num("mascotaCant", 1) },
+    object mios; Config.D.TryGetValue("mios", out mios); using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) using (RegistryKey e = Registry.CurrentUser.OpenSubKey(ESCR)) return new Dic { { "t", "estado" }, { "version", Novedad.Mia }, { "pantallas", l }, { "mios", mios ?? new object[0] }, { "favoritos", Favoritos() }, { "ajustes", new Dic { { "inicio", k != null && k.GetValue("K3rn") != null }, { "juego", Config.Si("juego", true) }, { "bateria", Config.Si("bateria", false) }, { "musica", Config.Si("musica", true) }, { "fps", Config.Num("fps", 30) }, { "cambio", Config.Num("cambio", 0) }, { "cambioDe", Config.Num("cambioDe", 0) }, { "cambioGrupo", Config.Aj("cambioGrupo", "") }, { "mascotas", Opciones() },
       { "protector", string.Equals(e.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase) }, { "minutos", Math.Max(1, Entero(e.GetValue("ScreenSaveTimeOut"), 300) / 60) }, { "clave", (e.GetValue("ScreenSaverIsSecure") as string) == "1" } } } }; }
   static int Entero(object o, int d) { int n; return int.TryParse(o as string, out n) ? n : d; }
   static string Scr { get { return Path.Combine(Dir, "K3rn.scr"); } }
@@ -253,7 +256,7 @@ static class K3rn {
       case "minutos": Win.SystemParametersInfo(0x0F, Math.Min(120, Math.Max(1, Convert.ToInt32(x.Value))) * 60, IntPtr.Zero, 3); break;
       case "clave": Win.SystemParametersInfo(0x77, (bool)x.Value ? 1 : 0, IntPtr.Zero, 3); break;
       case "cambio": Config.D["cambiado"] = Ahora; Config.Sub("ajustes")[x.Key] = x.Value; break;
-      case "juego": case "bateria": case "musica": case "cambioDe": case "cambioGrupo": case "mascota": case "mascotaTam": case "mascotaCant": case "fps": Config.Sub("ajustes")[x.Key] = x.Value; break; }
+      case "juego": case "bateria": case "musica": case "cambioDe": case "cambioGrupo": case "mascotas": case "fps": Config.Sub("ajustes")[x.Key] = x.Value; break; }
     Config.Guardar(); if (Pinta != null) { Pinta.Fps = Fps; Pinta.Escucha = Config.Si("musica", true); Soltar(); } foreach (Fondo f in fondos) f.Mandar(); Revisar(); }
   // Antes de tocar el protector se guarda el que habia, para devolverlo igual al desactivarlo o desinstalar.
   static void PonerProtector(bool si) { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(ESCR)) { bool mio = string.Equals(k.GetValue("SCRNSAVE.EXE") as string, Scr, StringComparison.OrdinalIgnoreCase); if (si == mio) return;

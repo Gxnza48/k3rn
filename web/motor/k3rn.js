@@ -147,19 +147,28 @@ const VERT = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_Ver
 // Mascota: se dibuja sobre las celdas ya hechas del fondo, sin tocar las que no ocupa. La estela no se mezcla (cada celda es una sola
 // letra): se siembran signos con mas o menos frecuencia.
 const MASCOTA = glsl => COMUN + `
-uniform vec2 uP[24]; uniform vec3 uEst; uniform float uTam,uV;
+uniform vec2 uP[24]; uniform vec3 uEst; uniform float uTam,uV,uEla,uBri;
 vec3 tono(float x){ return grad(clamp(x,0.,1.)); }
 vec2 rumbo(){ return normalize(uP[0]-uP[3]+vec2(1e-5,0.)); }
 float camino(vec2 q,out float w){ float m=1e9,L=0.; w=0.; for(int i=0;i<23;i++){ vec2 a=uP[i],b=uP[i+1],d=b-a,r=q-a; float l=dot(d,d); if(l<1e-6)continue; float t=clamp(dot(r,d)/l,0.,1.); vec2 e=r-d*t; float s=dot(e,e); if(s<m){ m=s; L=(float(i)+t)*.25; w=sqrt(s)*(d.x*r.y-d.y*r.x<0.?1.:-1.); } } return L; }
+// De perfil y derecha, mirando para donde nada: inc es cuanto se inclina al subir. Al darse vuelta se angosta, como si girara.
+vec2 lado(vec2 r,float inc){ float s=uEst.x<0.?-1.:1.,e=max(.30,min(1.,abs(uEst.x)*2.2)),a=-uEst.y*inc; r.x*=s; r=vec2(cos(a)*r.x-sin(a)*r.y,sin(a)*r.x+cos(a)*r.y); r.x/=e; return r; }
 ${glsl}
 void main(){ vec2 cel=floor(gl_FragCoord.xy); vec4 s=vec4(0.); float n=0.,bo=0.; vec2 c0=(cel+.5)*uCelda-.5*uRes;
   for(int i=0;i<4;i++){ vec4 c=bicho((c0+(vec2(float(i&1),float(i>>1))*.5-.25)*uCelda)/uTam); if(c.a>0.){ s+=c; n+=1.; } else if(c.a<0.)bo+=1.; }
-  if(n>1.5){ s/=n; float de=clamp(s.a*n*.25,0.,.999); sal=vec4(max(s.rgb,vec3(0.)),(s.a<.01?0.:1.+floor(de*15.)+64.)/255.); return; }
+  if(n>1.5){ s/=n; s.rgb*=uBri; float de=clamp(s.a*n*.25,0.,.999); sal=vec4(max(s.rgb,vec3(0.)),(s.a<.01?0.:1.+floor(de*15.)+64.)/255.); return; }
   if(bo+n>1.5){ sal=vec4(0.); return; }
-  float w,L=camino(c0/uTam,w); vec4 e=estela(L,w); if(L>5.7||e.a*1.5<h2(cel+floor(uT*5.+h2(cel)*7.)*.37))discard;
-  sal=vec4(e.rgb*(.45+1.1*e.a),(16.+floor(h2(cel+floor(uT*3.)*.7)*24.))/255.); }`;
+  float w,L=camino(c0/uTam,w); vec4 e=estela(L,w)*uEla; if(L>5.7||e.a*1.5<h2(cel+floor(uT*5.+h2(cel)*7.)*.37))discard;
+  sal=vec4(e.rgb/max(uEla,.01)*uBri*(.45+1.1*e.a),(16.+floor(h2(cel+floor(uT*3.)*.7)*24.))/255.); }`;
 
 function fuente(id) { if (id[0] === '@') return MASCOTA(MAS[id.slice(1)].glsl); const e = ESC[id], pre = e.tipo === 'modelo' ? `const vec2 LIM=vec2(${e.lim.map(n => n.toFixed(3))}); const float PASO=${e.paso.toFixed(3)};\n` : 'void preparar(){}\n'; return COMUN + pre + e.glsl + (e.glsl.includes('vec4 tinta(') ? '' : '\nvec4 tinta(vec3 p,vec3 b){ return vec4(b,1.); }') + CUERPO(e.tipo); }
+
+// Opciones de las mascotas y sus valores de fabrica. Motor.cs lee las mismas.
+// ids: cuales (varias a la vez), cant: cuantas en total, colores: '' los suyos, 'fondo' los del fondo o cuatro propios, fuera: pantallas donde no entran.
+const MASC = { ids: [], cant: 1, tam: 100, vel: 100, estela: 100, brillo: 100, colores: '', zona: 'todo', cada: 0, fuera: [], prot: true };
+const ZONAS = { todo: [0, 1], arriba: [0, .42], medio: [.28, .72], abajo: [.58, 1] }, TAMS = [1, .8, .64, .9, .72, .56, .85, .68];
+// cada: 0 siempre, 1 noventa segundos cada cuatro minutos, 2 un minuto cada quince. Aparece y se va creciendo y achicandose.
+const presencia = (s, cada) => { if (!cada) return 1; const [P, n] = cada === 1 ? [240, 90] : [900, 60], f = s % P, x = Math.min(1, Math.max(0, Math.min(f, n - f) / 1.2)); return x * x * (3 - 2 * x); };
 
 let cola = [];
 class Motor {
@@ -196,7 +205,7 @@ class Motor {
   // Todo lo necesario para el proximo cuadro ya compilo? Las fotos (con ancho fijo) si esperan.
   _pronto() { if (this.perdido) return false; if (this.o.ancho) return true; this.armado = this.armado || [this.pH, this.pF, this.pM].every(P => this._hecho(P)); return this.armado && this.listo(this.cfg.escena); }
   // Cada fondo distinto deja su shader en la placa. Quien pasa por muchos (la galeria) pide guardar solo los ultimos: con cien acumulados el navegador se quedaba sin memoria.
-  _olvida() { const max = this.o.guarda; if (!max || !this.gl) return; const usa = [this.cfg.escena, this.previa && this.previa.escena, this.masc && this.masc.id], l = Object.keys(this.progs); for (const id of l) { if (Object.keys(this.progs).length <= max) return; if (usa.includes(id)) continue; const P = this.progs[id]; P.f && this.gl.deleteSync(P.f); P.f = null; P.u = P.u || {}; P.sh.forEach(h => this.gl.deleteShader(h)); this.gl.deleteProgram(P.p); delete this.progs[id]; } }
+  _olvida() { const max = this.o.guarda; if (!max || !this.gl) return; const usa = [this.cfg.escena, this.previa && this.previa.escena, ...(this.masc ? this.masc.ids : [])], l = Object.keys(this.progs); for (const id of l) { if (Object.keys(this.progs).length <= max) return; if (usa.includes(id)) continue; const P = this.progs[id]; P.f && this.gl.deleteSync(P.f); P.f = null; P.u = P.u || {}; P.sh.forEach(h => this.gl.deleteShader(h)); this.gl.deleteProgram(P.p); delete this.progs[id]; } }
   medir(fuerza) {
     const d = Math.min(g.devicePixelRatio || 1, this.o.dpr) * [1, .75, .55][this.nivel]; let W = this.o.ancho || Math.max(2, Math.round(this.cv.clientWidth * d)), H = this.o.alto || Math.max(2, Math.round(this.cv.clientHeight * d));
     const base = this.o.densidad || this.cfg.densidad; let ch = Math.max(this.o.celdaMin * d, base * Math.max(H / 1080, this.o.ancho ? 0 : .55)); if (this.cpu) [W, H, ch] = this.cpu.tam(W, H, ch); ch = Math.max(5, Math.round(ch)); const cw = Math.max(3, Math.round(ch * .5714));
@@ -248,13 +257,15 @@ class Motor {
     this._tx(1, this.atlas); this._tx(2, T[3][0]); const D = this.din, c = this.cfg, k = mez ? this.mz : 1, a = this.previa || c, li = (p, q) => p + (q - p) * k, fa = rgb(a.fondo), fb = rgb(c.fondo), gol = c.rayos * Math.exp(-(this.t % 4.6) * 6);
     this._pase(this.pF, null, this.W, this.H, (u, q) => { q.uniform1i(u.uCel, 0); q.uniform1i(u.uAtlas, 1); q.uniform1i(u.uHalo, 2); q.uniform2f(u.uRes, this.W, this.H); q.uniform2f(u.uCelda, this.cw, this.ch); q.uniform2f(u.uGrilla, this.gx, this.gy); q.uniform2f(u.uFoco, D.foco[0] * this.W, (1 - D.foco[1]) * this.H);
       q.uniform1f(u.uT, this.t); q.uniform1f(u.uN, this.N); q.uniform1f(u.uZoom, D.zoom); q.uniform1f(u.uBrillo, li(a.brillo, c.brillo) * D.brillo); q.uniform1f(u.uAb, c.glitch * .35 + gol * 1.6); q.uniform3f(u.uFondo, ...fb.map((v, i) => li(fa[i], v))); }); this.cuadros++; }
-  // Mascotas: { id, tam: 1-3, cant: 1-3, pantallas: [[x, y, ancho, alto, piso]], yo: indice de la que dibuja este lienzo }. null las saca.
-  mascota(o) { if (!o || !MAS || !Object.hasOwn(MAS, String(o.id)) || !Array.isArray(o.pantallas) || !o.pantallas[o.yo]) { this.masc = null; return; } const p = o.pantallas; this.masc = { m: MAS[o.id], id: '@' + o.id, cant: Math.min(3, Math.max(1, o.cant | 0)), vuelta: CAM.vuelta(p), yo: p[o.yo], tam: p.reduce((s, x) => s + Math.min(x[3], x[2] / 1.25), 0) / p.length * [.052, .078, .115][Math.min(2, Math.max(0, (o.tam || 2) - 1))] * (MAS[o.id].tam || 1) * (o.aumento || 1) }; this.programa(this.masc.id); }
-  // Cada una como { u: uniformes, caja: [x0, y0, x1, y1] en celdas }. Solo se pinta esa caja: en la pantalla donde no esta no cuesta nada.
-  lasMascotas() { const M = this.masc, e = this.W / M.yo[2], cx = M.yo[0] + M.yo[2] / 2, cy = M.yo[1] + M.yo[3] / 2, seg = (performance.timeOrigin + performance.now()) / 1000 % 864000, l = []; for (let i = 0; i < M.cant; i++) { const tam = M.tam * [1, .8, .64][i], d = CAM.donde(M.m, M.vuelta, seg, i, tam), p = d.pts; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let j = 0; j < p.length; j += 2) { p[j] = (p[j] - cx) / tam; p[j + 1] = (cy - p[j + 1]) / tam; x0 = Math.min(x0, p[j]); x1 = Math.max(x1, p[j]); y0 = Math.min(y0, p[j + 1]); y1 = Math.max(y1, p[j + 1]); }
+  // Mascotas: las opciones de MASC mas { pantallas: [[x, y, ancho, alto, piso]], claves: id de cada una, yo: indice de la de este lienzo }.
+  mascota(o) { const ids = o && Array.isArray(o.ids) && MAS ? o.ids.map(String).filter(i => Object.hasOwn(MAS, i)) : [], c = { ...MASC, ...o }, fuera = Array.isArray(c.fuera) ? c.fuera : [], yo = o && Array.isArray(o.pantallas) && o.pantallas[o.yo], p = yo ? o.pantallas.filter((_, i) => !fuera.includes((o.claves || [])[i])) : [];
+    if (!ids.length || !p.includes(yo)) { this.masc = null; return; } const num = (k, a, b) => Math.min(b, Math.max(a, +c[k] || 0));
+    this.masc = { ids: ids.map(i => '@' + i), cant: Math.round(num('cant', 1, 8)), vuelta: CAM.vuelta(p, ZONAS[c.zona]), yo, tam: p.reduce((s, x) => s + Math.min(x[3], x[2] / 1.25), 0) / p.length * .078 * num('tam', 30, 300) / 100 * (o.aumento || 1), vel: num('vel', 10, 400) / 100, ela: num('estela', 0, 200) / 100, bri: num('brillo', 30, 200) / 100, colores: c.colores, cada: c.cada | 0 }; this.masc.ids.forEach(i => this.programa(i)); }
+  // Cada una como { id, u: uniformes, caja: [x0, y0, x1, y1] en celdas }. Solo se pinta esa caja: en la pantalla donde no esta no cuesta nada.
+  lasMascotas() { const M = this.masc, e = this.W / M.yo[2], cx = M.yo[0] + M.yo[2] / 2, cy = M.yo[1] + M.yo[3] / 2, seg = (performance.timeOrigin + performance.now()) / 1000 % 864000, l = [], aho = presencia(seg, M.cada); if (aho < .06) return l; for (let i = 0; i < M.cant; i++) { const id = M.ids[i % M.ids.length], m = MAS[id.slice(1)], tam = M.tam * (m.tam || 1) * TAMS[i] * aho, d = CAM.donde(m, M.vuelta, seg * M.vel, i, tam), p = d.pts; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let j = 0; j < p.length; j += 2) { p[j] = (p[j] - cx) / tam; p[j + 1] = (cy - p[j + 1]) / tam; x0 = Math.min(x0, p[j]); x1 = Math.max(x1, p[j]); y0 = Math.min(y0, p[j + 1]); y1 = Math.max(y1, p[j + 1]); }
       const T = tam * e, cel = (v, t, c) => Math.floor((v * T + t / 2) / c), a = Math.max(0, cel(x0 - 2, this.W, this.cw)), b = Math.max(0, cel(y0 - 2, this.H, this.ch)), c = Math.min(this.gx, cel(x1 + 2, this.W, this.cw) + 1), f = Math.min(this.gy, cel(y1 + 2.2, this.H, this.ch) + 1); if (c <= a || f <= b) continue;
-      const col = M.m.c.map(rgb), u = { uRes: [this.W, this.H], uCelda: [this.cw, this.ch], uT: [(seg + i * 3.3) % 3220], uTam: [T], uV: [i], uEst: d.est, uCiclo: [0], uP: p }; col.forEach((h, j) => { u['uC' + j] = h; }); l.push({ u, caja: [a, b, c, f] }); } return l; }
-  _mascotas(destino) { if (!this.listo(this.masc.id)) return; const P = this.programa(this.masc.id); this._tx(1, null); this._tx(0, null); for (const x of this.lasMascotas()) { const gl = this.gl, u = this._u(P), [a, b, c, d] = x.caja; gl.useProgram(P.p); for (const k in x.u) if (u[k]) { const v = x.u[k]; k === 'uP' ? gl.uniform2fv(u.uP, v) : gl['uniform' + v.length + 'fv'](u[k], v); } gl.bindFramebuffer(gl.FRAMEBUFFER, destino); gl.viewport(a, b, c - a, d - b); gl.drawArrays(gl.TRIANGLES, 0, 3); } }
+      const u = { uRes: [this.W, this.H], uCelda: [this.cw, this.ch], uT: [(seg + i * 3.3) % 3220], uTam: [T], uV: [i], uEst: d.est, uCiclo: [0], uEla: [M.ela], uBri: [M.bri], uP: p }; (Array.isArray(M.colores) && M.colores.length === 4 ? M.colores : M.colores === 'fondo' ? this.cfg.c : m.c).forEach((h, j) => { u['uC' + j] = rgb(h); }); l.push({ id, u, caja: [a, b, c, f] }); } return l; }
+  _mascotas(destino) { this._tx(1, null); this._tx(0, null); for (const x of this.lasMascotas()) { if (!this.listo(x.id)) continue; const P = this.programa(x.id), gl = this.gl, u = this._u(P), [a, b, c, d] = x.caja; gl.useProgram(P.p); for (const k in x.u) if (u[k]) { const v = x.u[k]; k === 'uP' ? gl.uniform2fv(u.uP, v) : gl['uniform' + v.length + 'fv'](u[k], v); } gl.bindFramebuffer(gl.FRAMEBUFFER, destino); gl.viewport(a, b, c - a, d - b); gl.drawArrays(gl.TRIANGLES, 0, 3); } }
   _bucle(a) { this.raf = requestAnimationFrame(this._bucle); this._ritmo(a); const dt = a - this.ult; if (dt < 1000 / (this.nivel > 1 ? Math.min(30, this.o.fps) : this.o.fps) - 1.5) return; this.ult = a; this.paso(Math.min(dt, 100) / 1000); }
   // Si el equipo no llega a unos 26 cuadros por segundo (30 no cuenta: es el tope que ponen algunos navegadores con bateria) de forma sostenida, baja la resolucion; al segundo escalon, tambien los cuadros. No vuelve a subir: ir y venir se nota mas.
   _ritmo(a) { const d = a - this.antes; this.antes = a; if (this.cpu || this.o.ancho || this.o.fija || this.nivel > 1 || !(d < 250) || !this.visto) return; this.sR = (this.sR || 0) + d; this.nR = (this.nR || 0) + 1; if (this.nR < 45) return; const p = this.sR / this.nR; this.sR = this.nR = 0; if (p > 38) { if (++this.malos > 1) { this.malos = 0; this.nivel++; this.medir(); } } else this.malos = 0; }
@@ -267,7 +278,7 @@ class Motor {
 }
 // Imagen fija a la resolucion que se pida.
 function foto(cfg, ancho, alto, t = 27.9, tg = .35, tipo = 'image/png') { const c = document.createElement('canvas'), m = new Motor(c, cfg, { ancho, alto, t, tg, conservar: true }); if (m.cpu) return new Promise(r => { m.cpu.espera = r; m.dibujar(); }).then(() => new Promise(r => m.cv.toBlob(b => { m.destruir(); r(b); }, tipo, .9))); m.dibujar(); return new Promise(r => c.toBlob(b => { m.destruir(); r(b); }, tipo, .9)); }
-const K3RN = g.K3RN = { ESCENAS: ESC, MASCOTAS: MAS, girar, DE_IMAGEN, ANIMA, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA }, sinPlaca: false };
+const K3RN = g.K3RN = { ESCENAS: ESC, MASCOTAS: MAS, MASC, TAMS, girar, DE_IMAGEN, ANIMA, CAPAS, LETRAS, BASE, RANGO, normalizar, codificar, decodificar, Motor, foto, leerImagen, fuente, PASES: { VERT, HALO, FINAL, MEZCLA }, sinPlaca: false };
 // ?motor=cpu fuerza el respaldo: sirve para probarlo y para quien tenga problemas con su placa.
 try { K3RN.sinPlaca = /[?&]motor=cpu\b/.test(location.search) && typeof document !== 'undefined'; } catch { }
 })(typeof window === 'undefined' ? self : window);

@@ -24,6 +24,12 @@ enum Config {
     static var d: Dic = ((try? Data(contentsOf: ruta)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? Dic) ?? [:]
     static func guardar() { do { try JSONSerialization.data(withJSONObject: d).write(to: ruta, options: .atomic) } catch { anotar("guardar: \(error)") } }
     static func ajuste<T>(_ k: String, _ def: T) -> T { (d["ajustes"] as? Dic)?[k] as? T ?? def }
+    // La 1.8.0 guardaba una sola mascota y un tamano de 1 a 3: quien ya la habia elegido la conserva.
+    static func mascotas() -> Dic {
+        if let o = (d["ajustes"] as? Dic)?["mascotas"] as? Dic { return o }
+        let id: String = ajuste("mascota", ""), t: Int = ajuste("mascotaTam", 2), c: Int = ajuste("mascotaCant", 1)
+        return ["ids": id.isEmpty ? [String]() : [id], "cant": c, "tam": [67, 100, 147][min(3, max(1, t)) - 1]]
+    }
     static func ajusteRaiz(_ k: String) -> Double { (d[k] as? NSNumber)?.doubleValue ?? 0 }
     static func poner(_ k: String, _ v: Any) { var a = d["ajustes"] as? Dic ?? [:]; a[k] = v; d["ajustes"] = a }
     static func fondo(_ s: NSScreen) -> Any { (d["fondos"] as? Dic)?[s.clave] ?? ["id": s == NSScreen.screens.first ? "etiqueta" : "tormenta"] }
@@ -100,10 +106,12 @@ final class Fondo {
     // Cada pantalla es una pagina aparte: con las mismas medidas y el mismo reloj, todas calculan el mismo recorrido. AppKit cuenta la y para arriba.
     func mascota() -> Dic {
         let l = NSScreen.screens, alto = l.first?.frame.maxY ?? 0
-        return ["id": Config.ajuste("mascota", ""), "tam": Config.ajuste("mascotaTam", 2), "cant": Config.ajuste("mascotaCant", 1), "yo": l.firstIndex { $0.clave == clave } ?? 0, "pantallas": l.map { [$0.frame.minX, alto - $0.frame.maxY, $0.frame.width, $0.frame.height, alto - $0.visibleFrame.minY].map { Double($0) } }]
+        var o = Config.mascotas(); if ventana.level == .screenSaver, (o["prot"] as? Bool) == false { o["ids"] = [String]() }
+        o["yo"] = l.firstIndex { $0.clave == clave } ?? 0; o["claves"] = l.map { $0.clave }; o["pantallas"] = l.map { [$0.frame.minX, alto - $0.frame.maxY, $0.frame.width, $0.frame.height, alto - $0.visibleFrame.minY].map { Double($0) } }
+        return o
     }
     func pausa(_ v: Bool) { if cargado, quieto != v { quieto = v; vista.enviar(["t": v ? "pausa" : "sigue"]) } }
-    func protector(_ si: Bool) { ventana.level = si ? .screenSaver : Fondo.nivel; ventana.ignoresMouseEvents = !si; if si { ventana.orderFrontRegardless() } }
+    func protector(_ si: Bool) { ventana.level = si ? .screenSaver : Fondo.nivel; ventana.ignoresMouseEvents = !si; if si { ventana.orderFrontRegardless() }; mandar() }
     func cerrar() { vista.cerrar(); ventana.orderOut(nil); ventana.close() }
 }
 
@@ -167,7 +175,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     func enviarEstado() { if lista { vista?.enviar(estado()) } }
     func estado() -> Dic {
         let p: [Dic] = NSScreen.screens.enumerated().map { i, s in ["id": s.clave, "nombre": s.localizedName, "x": s.frame.minX, "y": (NSScreen.screens.first?.frame.maxY ?? 0) - s.frame.maxY, "anchoPt": s.frame.width, "altoPt": s.frame.height, "ancho": Int(s.frame.width * s.backingScaleFactor), "alto": Int(s.frame.height * s.backingScaleFactor), "principal": i == 0, "fondo": Config.fondo(s)] }
-        return ["t": "estado", "version": Novedad.mia, "pantallas": p, "mios": Config.d["mios"] ?? [Any](), "favoritos": Config.d["favoritos"] ?? [Any](), "ajustes": ["inicio": SMAppService.mainApp.status == .enabled, "juego": Config.ajuste("juego", true), "bateria": Config.ajuste("bateria", false), "fps": Config.ajuste("fps", 30), "protector": Config.ajuste("protector", false), "minutos": Config.ajuste("minutos", 5), "cambio": Config.ajuste("cambio", 0), "cambioDe": Config.ajuste("cambioDe", 0), "cambioGrupo": Config.ajuste("cambioGrupo", ""), "mascota": Config.ajuste("mascota", ""), "mascotaTam": Config.ajuste("mascotaTam", 2), "mascotaCant": Config.ajuste("mascotaCant", 1), "clave": false] as Dic]
+        return ["t": "estado", "version": Novedad.mia, "pantallas": p, "mios": Config.d["mios"] ?? [Any](), "favoritos": Config.d["favoritos"] ?? [Any](), "ajustes": ["inicio": SMAppService.mainApp.status == .enabled, "juego": Config.ajuste("juego", true), "bateria": Config.ajuste("bateria", false), "fps": Config.ajuste("fps", 30), "protector": Config.ajuste("protector", false), "minutos": Config.ajuste("minutos", 5), "cambio": Config.ajuste("cambio", 0), "cambioDe": Config.ajuste("cambioDe", 0), "cambioGrupo": Config.ajuste("cambioGrupo", ""), "mascotas": Config.mascotas(), "clave": false] as Dic]
     }
     func mensaje(_ m: Dic) {
         switch m["t"] as? String {
@@ -181,7 +189,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         case "ajustes":
             for (k, v) in m["a"] as? Dic ?? [:] {
                 if k == "inicio" { do { if v as? Bool == true { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { anotar("inicio: \(error)"); vista?.enviar(["t": "aviso", "texto": "macOS no lo permitió"]) } }
-                else if ["juego", "bateria", "fps", "protector", "minutos", "cambio", "cambioDe", "cambioGrupo", "mascota", "mascotaTam", "mascotaCant"].contains(k) { Config.poner(k, v); if k == "cambio" { Config.d["cambiado"] = Date().timeIntervalSince1970 } }
+                else if ["juego", "bateria", "fps", "protector", "minutos", "cambio", "cambioDe", "cambioGrupo", "mascotas"].contains(k) { Config.poner(k, v); if k == "cambio" { Config.d["cambiado"] = Date().timeIntervalSince1970 } }
             }
             Config.guardar(); fondos.forEach { $0.mandar() }; revisar(); enviarEstado()
         case "bloqueo":
@@ -323,7 +331,7 @@ enum Prueba {
         _ = await js(u, "document.getElementById('v-ajustes').click(); return 1"); await espera(0.6); await foto(u, "ajustes"); a.ventana?.performClose(nil); await espera(1.5); ve("cerrar libera la ventana", a.vista == nil)
         a.revisar(); await espera(1); var c0 = await cuadros(f); await espera(5); var c1 = await cuadros(f); ve("anima", c1 - c0 > 40, "\(Double(c1 - c0) / 5) fps, visible \(a.fondos[0].ventana.occlusionState.contains(.visible))"); await foto(f, "fondo"); await pedir("escritorio")
         a.manual = true; a.revisar(); await espera(1); c0 = await cuadros(f); await espera(2); c1 = await cuadros(f); ve("pausa", c1 == c0, "\(c1 - c0) cuadros"); a.manual = false; a.revisar(); await espera(1); c0 = await cuadros(f); await espera(2); c1 = await cuadros(f); ve("retoma", c1 > c0, "\(c1 - c0) cuadros")
-        a.mensaje(["t": "ajustes", "a": ["mascota": "medusa", "mascotaTam": 3, "mascotaCant": 2] as Dic]); await espera(2.5); let mm = await js(f, "const m=window.K3RN_MOTOR; return m.masc ? m.masc.id+' '+m.listo(m.masc.id)+' '+m.lasMascotas().length : 'sin mascota'"); ve("mascota", mm == "@medusa true 2", mm); await foto(f, "mascota"); a.mensaje(["t": "ajustes", "a": ["mascota": ""] as Dic]); await espera(0.6); ve("sin mascota", await js(f, "return K3RN_MOTOR.masc === null") == "1")
+        a.mensaje(["t": "ajustes", "a": ["mascotas": ["ids": ["medusa", "trepamuros"], "cant": 2, "tam": 150] as Dic] as Dic]); await espera(2.5); let mm = await js(f, "const m=window.K3RN_MOTOR; return m.masc ? m.masc.ids.join()+' '+m.masc.ids.every(i=>m.listo(i))+' '+(m.lasMascotas().length>0) : 'sin mascota'"); ve("mascota", mm == "@medusa,@trepamuros true true", mm); await foto(f, "mascota"); a.mensaje(["t": "ajustes", "a": ["mascotas": ["ids": [String]()] as Dic] as Dic]); await espera(0.6); ve("sin mascota", await js(f, "return K3RN_MOTOR.masc === null") == "1")
         a.entrarProtector(); await espera(2); await pedir("protector"); ve("protector", a.enProtector && a.fondos[0].ventana.level == .screenSaver); await pedir("raton"); await espera(1); ve("protector cierra con el mouse", !a.enProtector)
         a.abrir(); await espera(3); ve("reabre la ventana", a.lista); try? (r.joined(separator: "\n") + "\n").write(to: carpeta.appendingPathComponent("resultado.txt"), atomically: true, encoding: .utf8); NSApp.terminate(nil) } }
 }

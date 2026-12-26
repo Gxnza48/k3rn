@@ -14,7 +14,7 @@
 - Convierte cualquier imagen en un modelo ASCII que gira.
 - Cambia colores, letras, movimiento y ambiente. Un fondo distinto en cada pantalla.
 - El fondo **Graves** se mueve con la música que suena en tu PC (Windows). No usa el micrófono, no graba y nada sale del equipo.
-- Suelta una mascota (medusa, dragón, koi, gatito…) que cruza de un monitor a otro.
+- Suelta una mascota de las veinte que hay, o varias a la vez: cruzan de un monitor a otro y eliges cantidad, tamaño, velocidad, estela y colores.
 - Marca tus favoritos y deja que los fondos cambien solos cada tanto.
 - Se frena solo cuando abres un juego.
 - Sin cuenta y sin telemetría.
